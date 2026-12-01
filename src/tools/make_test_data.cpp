@@ -183,5 +183,32 @@ int main() {
         }
         writeFile("data/sample_spectro_timing.frd", out);
     }
+
+    // ------------- test detector response for --method mle -------------
+    // 16x16 grid over the 48 mm panel (3 mm pixels), Gaussian PSF sigma 1.5 mm:
+    // R[node][pixel] = exp(-d^2 / (2 sigma^2)) between node and pixel center
+    {
+        const int N = 16;
+        const double panel = 48.0, sigma = 1.5;
+        FILE* f = fopen("data/test_response.dat", "w");
+        if (!f) { fprintf(stderr, "cannot write data/test_response.dat\n"); return 1; }
+        fprintf(f, "# simulated detector response: NX NY then NX*NY*256 values R[node][pixel]\n");
+        fprintf(f, "%d %d\n", N, N);
+        for (int iy = 0; iy < N; iy++) {
+            for (int ix = 0; ix < N; ix++) {
+                double x = (ix + 0.5) * panel / N, y = (iy + 0.5) * panel / N;
+                for (int py = 0; py < 16; py++) {
+                    for (int px = 0; px < 16; px++) {
+                        double cx = (px + 0.5) * 3.0, cy = (py + 0.5) * 3.0;
+                        double d2 = (x - cx) * (x - cx) + (y - cy) * (y - cy);
+                        fprintf(f, "%.6f%c", exp(-d2 / (2 * sigma * sigma)),
+                                (py == 15 && px == 15) ? '\n' : ' ');
+                    }
+                }
+            }
+        }
+        fclose(f);
+        printf("wrote data/test_response.dat (%dx%d nodes)\n", N, N);
+    }
     return 0;
 }

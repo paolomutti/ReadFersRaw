@@ -1,8 +1,10 @@
 #include "reconstruction.h"
+#include "mle.h"
 #include "panel_map.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <map>
 
 std::vector<Cluster> clusterHits(std::vector<RecHit>& hits, double window_ns) {
     std::sort(hits.begin(), hits.end(),
@@ -17,11 +19,14 @@ std::vector<Cluster> clusterHits(std::vector<RecHit>& hits, double window_ns) {
         c.t_ns = hits[i].t_ns;
         c.nhits = j - i;
         double sw = 0, sx = 0, sy = 0;
+        std::map<int, double> pw;
         for (size_t k = i; k < j; k++) {
             sw += hits[k].w;
             sx += hits[k].w * hits[k].x_mm;
             sy += hits[k].w * hits[k].y_mm;
+            pw[hits[k].py * PANEL_DIM + hits[k].px] += hits[k].w;
         }
+        c.pixW.assign(pw.begin(), pw.end());
         if (sw > 0) {
             c.x_mm = sx / sw;
             c.y_mm = sy / sw;
@@ -40,7 +45,8 @@ std::vector<Cluster> clusterHits(std::vector<RecHit>& hits, double window_ns) {
 
 HitMap buildVirtualMap(const std::vector<Cluster>& clusters,
                        double pixel_mm, double virt_mm,
-                       size_t minSize, size_t* nUsed) {
+                       size_t minSize, size_t* nUsed,
+                       const ResponseMap* mle) {
     int os = (int)llround(pixel_mm / virt_mm);
     if (os < 1) os = 1;
     int V = PANEL_DIM * os;
@@ -48,8 +54,10 @@ HitMap buildVirtualMap(const std::vector<Cluster>& clusters,
     size_t used = 0;
     for (const Cluster& c : clusters) {
         if (c.nhits < minSize) continue;  // too small for position reconstruction
-        int vx = (int)std::floor(c.x_mm / virt_mm);
-        int vy = (int)std::floor(c.y_mm / virt_mm);
+        double px_mm = c.x_mm, py_mm = c.y_mm;
+        if (mle && c.mle_x >= 0) { px_mm = c.mle_x; py_mm = c.mle_y; }
+        int vx = (int)std::floor(px_mm / virt_mm);
+        int vy = (int)std::floor(py_mm / virt_mm);
         if (vx < 0) vx = 0;
         if (vx >= V) vx = V - 1;
         if (vy < 0) vy = 0;
@@ -64,9 +72,10 @@ HitMap buildVirtualMap(const std::vector<Cluster>& clusters,
 bool writeClustersDat(const std::string& path, const std::vector<Cluster>& clusters) {
     FILE* f = fopen(path.c_str(), "w");
     if (!f) return false;
-    fprintf(f, "# link t_ns x_mm y_mm weight nhits\n");
+    fprintf(f, "# link t_ns cog_x_mm cog_y_mm weight nhits mle_x_mm mle_y_mm\n");
     for (const Cluster& c : clusters)
-        fprintf(f, "%d %.3f %.4f %.4f %.1f %zu\n", c.link, c.t_ns, c.x_mm, c.y_mm, c.w, c.nhits);
+        fprintf(f, "%d %.3f %.4f %.4f %.1f %zu %.4f %.4f\n",
+                c.link, c.t_ns, c.x_mm, c.y_mm, c.w, c.nhits, c.mle_x, c.mle_y);
     fclose(f);
     return true;
 }

@@ -62,8 +62,10 @@ every link's tstamp spans the same 20.001 s and events from different links
 interleave smoothly in global time order), so `tstamp + ToA` is one global
 time axis across all links. (Note: `trgid` is a *per-board* counter — do not
 group events by it.) For each
-cluster the **center of gravity** is computed with weight = **ToT** in timing
-mode, **ADC amplitude** (HG/LG per `--gain`) in spectroscopy-timing mode. Each
+cluster the position is reconstructed with the **center of gravity**
+(`--method cog`, default) or with **maximum likelihood** (`--method mle`
++ `--response FILE`), using weight = **ToT** in timing mode, **ADC amplitude**
+(HG/LG per `--gain`) in spectroscopy-timing mode. Each
 cluster with at least `--min-cluster-size` hits (default 3) then generates a
 **single hit** in the **virtual pixel** of `virtMm × virtMm` (0.1×0.1 mm
 default) containing its COG — so the virtual-pixel map shows the same figures
@@ -76,6 +78,20 @@ clusters (1–2 hits) are not reconstructed — on Run30 the hottest raw pixel
 virtual map only with `--min-cluster-size 1` (verified: the virtual map
 aggregated back to 16×16 then peaks exactly at (5,7), like the real pixel
 map, correlation 0.92).
+
+### MLE position reconstruction (`--method mle --response FILE`)
+
+`--response FILE` is a text file with the simulated detector responses:
+comment lines (`#`), an optional header `NX NY`, then `NX*NY*256` values
+`R[node][pixel]` (row-major; pixel = `py*16+px`, panel 16×16), where node
+`(ix,iy)` is the panel position `((ix+0.5)/NX, (iy+0.5)/NY)` of the panel
+extent (16 × `--pixel-mm`). For each cluster the ML position maximizes
+`logL(x,y) = Σ_i w_i · log R_i(x,y)` (w_i = ToT/amplitude weight of pixel i in
+the cluster), by grid search over the response nodes plus local bilinear
+refinement. `clusters.dat` then also has `mle_x_mm mle_y_mm` columns and the
+virtual-pixel map uses the MLE positions. If your simulated file has a
+different layout (e.g. one response image per pixel, or binary), send it and
+the loader will be adapted.
 
 ## What it reads
 

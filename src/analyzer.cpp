@@ -88,6 +88,21 @@ int Analyzer::run() {
             fprintf(stderr, "warning: %s; using the built-in Hamamatsu panel map\n", merr.c_str());
     }
 
+    if (opt_.reco && opt_.method == "mle") {
+        if (opt_.responseFile.empty()) {
+            fprintf(stderr, "error: --method mle requires --response FILE (simulated detector responses)\n");
+            return 1;
+        }
+        std::string rerr;
+        if (!resp_.load(opt_.responseFile, PANEL_DIM * opt_.pixelMm, rerr)) {
+            fprintf(stderr, "error: %s\n", rerr.c_str());
+            return 1;
+        }
+        haveResp_ = true;
+        printf("  response map: %dx%d nodes over %.1f mm panel (%s)\n",
+               resp_.nx(), resp_.ny(), PANEL_DIM * opt_.pixelMm, opt_.responseFile.c_str());
+    }
+
     std::unique_ptr<StreamClusterer> streamCl;
     std::unique_ptr<LiveView> live;
     uint64_t liveClusters = 0;
@@ -167,9 +182,18 @@ int Analyzer::run() {
 
     if (opt_.panel && opt_.reco && !recHits_.empty()) {
         clusters_ = clusterHits(recHits_, opt_.clusterWindowNs);
+        if (haveResp_) {
+            for (Cluster& c : clusters_) {
+                double ll;
+                auto pos = resp_.estimate(c.pixW, ll);
+                c.mle_x = pos.first;
+                c.mle_y = pos.second;
+            }
+        }
         size_t used = 0;
         virtMap_ = buildVirtualMap(clusters_, opt_.pixelMm, opt_.virtMm,
-                                   (size_t)opt_.minClusterSize, &used);
+                                   (size_t)opt_.minClusterSize, &used,
+                                   haveResp_ ? &resp_ : nullptr);
         haveVirt_ = true;
         printf("  reconstruction: %zu hits -> %zu clusters (window %.1f ns, %zu used for the COG map, min size %d, virtual pixels %.1f mm)\n",
                recHits_.size(), clusters_.size(), opt_.clusterWindowNs, used,
@@ -282,7 +306,8 @@ void Analyzer::writeOutputs() {
 
         char vtitle[256];
         snprintf(vtitle, sizeof vtitle,
-                 "Center of gravity on %.1fx%.1f mm virtual pixels (1 hit/cluster, min size %d, COG weight: %s)",
+                 "%s on %.1fx%.1f mm virtual pixels (1 hit/cluster, min size %d, cluster weight: %s)",
+                 opt_.method == "mle" ? "MLE position" : "Center of gravity",
                  opt_.virtMm, opt_.virtMm, opt_.minClusterSize,
                  opt_.mode == AcqMode::Timing ? "ToT" : "amplitude");
         std::string vName = pre + "hitmap_panel_virt";

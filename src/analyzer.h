@@ -3,6 +3,7 @@
 #include "raw_reader.h"
 #include "histogram.h"
 #include "hitmap.h"
+#include "mle.h"
 #include "reconstruction.h"
 #include <array>
 #include <vector>
@@ -37,4 +38,6 @@ private:
     std::vector<Cluster> clusters_;
     HitMap virtMap_;
     bool haveVirt_ = false;
+    ResponseMap resp_;       // simulated detector response (--method mle)
+    bool haveResp_ = false;
 };
