@@ -46,7 +46,9 @@ of channel `ch` inside one 8x8 matrix). Reconstruction: `--reco` (default) /
 With `--reco` (on by default together with `--panel`), every decoded hit is
 placed on the panel (position of its SiPM pixel, center, in mm) and timed as
 `t = tstamp·8 ns + ToA·0.5 ns`. Hits are sorted by time and grouped into
-**clusters** of consecutive hits within `--cluster-window` ns. For each
+**clusters** of consecutive hits within `--cluster-window` ns — clustering is
+done **per optical link**, because the descriptor timestamp is a free-running
+per-board counter, not synchronized across links. For each
 cluster the **center of gravity** is computed with weight = **ToT** in timing
 mode, **ADC amplitude** (HG/LG per `--gain`) in spectroscopy-timing mode. Each
 cluster with at least `--min-cluster-size` hits (default 3) then generates a
@@ -55,6 +57,12 @@ default) containing its COG — so the virtual-pixel map shows the same figures
 as the real pixel map with finer detail and a lower dynamics (cell value =
 number of clusters per virtual pixel, not the energy). `pixelMm/virtMm` = 30
 virtual pixels per SiPM pixel side at the defaults, i.e. a 480×480 map.
+Note: with the default `--min-cluster-size 3`, hits that only belong to small
+clusters (1–2 hits) are not reconstructed — on Run30 the hottest raw pixel
+(panel (x=7,y=5)) fires mostly in single/double-hit events, so it shows in the
+virtual map only with `--min-cluster-size 1` (verified: the virtual map
+aggregated back to 16×16 then peaks exactly at (5,7), like the real pixel
+map, correlation 0.92).
 
 ## What it reads
 
@@ -104,7 +112,7 @@ All data files are plain text, readable by gnuplot:
   same run (correlation 0.96, same peak cell). The map PNGs use the same
   inferno-like colormap as the Janus image (`src/palette.cpp`).
   `data/hitmap_panel_xyz.dat` — `panel_y panel_x hits`
-- `data/clusters.dat` — reconstruction: `t_ns x_mm y_mm weight nhits` per cluster
+- `data/clusters.dat` — reconstruction: `link t_ns x_mm y_mm weight nhits` per cluster
 - `data/hitmap_panel_virt.dat` / `_xyz.dat` / `.plt` / `data/plot/hitmap_panel_virt.png`
   — panel map on the oversampled virtual pixels: one hit per accepted cluster
   (nhits ≥ `--min-cluster-size`) at its center of gravity, same axes/colormap
