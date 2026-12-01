@@ -37,7 +37,24 @@ or `link:ch` pairs (`0:3,2:17`); histogram ranges/bins (`--tot-*`, `--amp-*`,
 (`--gnuplot` = `--png-backend gnuplot`), `--dump N` (hex-dump first N raw events),
 `--stats-only`. Panel hit map: `--panel` (default) / `--no-panel`, and
 `--panel-map FILE` for a custom pixel map (64 integers, entry `ch` = pixel index
-of channel `ch` inside one 8x8 matrix).
+of channel `ch` inside one 8x8 matrix). Reconstruction: `--reco` (default) /
+`--no-reco`, `--cluster-window NS` (default 100), `--min-cluster-size N`
+(default 3), `--pixel-mm` (default 3.0), `--virt-mm` (default 0.1).
+
+## Reconstruction
+
+With `--reco` (on by default together with `--panel`), every decoded hit is
+placed on the panel (position of its SiPM pixel, center, in mm) and timed as
+`t = tstamp·8 ns + ToA·0.5 ns`. Hits are sorted by time and grouped into
+**clusters** of consecutive hits within `--cluster-window` ns. For each
+cluster the **center of gravity** is computed with weight = **ToT** in timing
+mode, **ADC amplitude** (HG/LG per `--gain`) in spectroscopy-timing mode. Each
+cluster with at least `--min-cluster-size` hits (default 3) then generates a
+**single hit** in the **virtual pixel** of `virtMm × virtMm` (0.1×0.1 mm
+default) containing its COG — so the virtual-pixel map shows the same figures
+as the real pixel map with finer detail and a lower dynamics (cell value =
+number of clusters per virtual pixel, not the energy). `pixelMm/virtMm` = 30
+virtual pixels per SiPM pixel side at the defaults, i.e. a 480×480 map.
 
 ## What it reads
 
@@ -87,6 +104,11 @@ All data files are plain text, readable by gnuplot:
   same run (correlation 0.96, same peak cell). The map PNGs use the same
   inferno-like colormap as the Janus image (`src/palette.cpp`).
   `data/hitmap_panel_xyz.dat` — `panel_y panel_x hits`
+- `data/clusters.dat` — reconstruction: `t_ns x_mm y_mm weight nhits` per cluster
+- `data/hitmap_panel_virt.dat` / `_xyz.dat` / `.plt` / `data/plot/hitmap_panel_virt.png`
+  — panel map on the oversampled virtual pixels: one hit per accepted cluster
+  (nhits ≥ `--min-cluster-size`) at its center of gravity, same axes/colormap
+  conventions as `hitmap_panel`
 - `data/summary.txt` — statistics
 - `data/plot/*.plt` — gnuplot scripts (`plot ... with boxes`, `... matrix with image`)
 - `data/plot/*.png` — PNG plots of the 3 plot types (ToT hist, amplitude hist,
@@ -107,6 +129,7 @@ src/
   histogram.*       1D histogram + gnuplot .dat writer
   hitmap.*          hits-per-pixel map + gnuplot matrix/xyz writers
   panel_map.*       2x2 panel reconstruction (4 links x 8x8 SiPM -> 16x16) + Hamamatsu pixel map
+  reconstruction.*  time sorting, clustering, center of gravity, virtual-pixel map
   palette.*         heat-map colormap sampled from the Janus reference image (gnuplot + built-in)
   gnuplot_out.*     .plt scripts + optional gnuplot run
   png_plot.*        self-contained PNG renderer (histograms + heat map)

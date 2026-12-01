@@ -38,20 +38,25 @@ std::vector<Cluster> clusterHits(std::vector<RecHit>& hits, double window_ns) {
 }
 
 HitMap buildVirtualMap(const std::vector<Cluster>& clusters,
-                       double pixel_mm, double virt_mm) {
+                       double pixel_mm, double virt_mm,
+                       size_t minSize, size_t* nUsed) {
     int os = (int)llround(pixel_mm / virt_mm);
     if (os < 1) os = 1;
     int V = PANEL_DIM * os;
     HitMap map(V, V);
+    size_t used = 0;
     for (const Cluster& c : clusters) {
+        if (c.nhits < minSize) continue;  // too small for position reconstruction
         int vx = (int)std::floor(c.x_mm / virt_mm);
         int vy = (int)std::floor(c.y_mm / virt_mm);
         if (vx < 0) vx = 0;
         if (vx >= V) vx = V - 1;
         if (vy < 0) vy = 0;
         if (vy >= V) vy = V - 1;
-        map.add(vy, vx, (uint64_t)llround(c.w));
+        map.add(vy, vx, 1);  // one hit per cluster in the virtual-pixel grid
+        used++;
     }
+    if (nUsed) *nUsed = used;
     return map;
 }
 

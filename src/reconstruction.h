@@ -28,10 +28,13 @@ std::vector<Cluster> clusterHits(std::vector<RecHit>& hits, double window_ns);
 
 // Oversampled virtual-pixel map: SiPM pixel pitch pixel_mm, virtual pixel
 // virt_mm (e.g. 3.0 / 0.1 -> 30x30 virtual pixels per SiPM pixel, panel of
-// 16*os x 16*os). Each cluster is accumulated with its weight into the
-// virtual pixel containing its center of gravity.
+// 16*os x 16*os). Each cluster with nhits >= minSize generates a single hit
+// (count 1) in the virtual pixel containing its center of gravity, so the
+// map dynamics is the number of clusters per virtual pixel. If nUsed is
+// given, it receives the number of clusters used.
 HitMap buildVirtualMap(const std::vector<Cluster>& clusters,
-                       double pixel_mm, double virt_mm);
+                       double pixel_mm, double virt_mm,
+                       size_t minSize = 1, size_t* nUsed = nullptr);
 
 // "t_ns x_mm y_mm weight nhits" table, gnuplot-readable.
 bool writeClustersDat(const std::string& path, const std::vector<Cluster>& clusters);

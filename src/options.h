@@ -28,6 +28,7 @@ struct Options {
     std::string panelMapFile;           // optional custom pixel map file
     bool   reco = true;                 // reconstruction: clustering + COG + virtual pixels
     double clusterWindowNs = 100.0;     // time window for hit clustering, ns
+    int    minClusterSize = 3;          // min hits per cluster for the COG map
     double pixelMm = 3.0;               // SiPM pixel pitch, mm
     double virtMm = 0.1;                // virtual pixel size, mm
     std::string outdir = "data";

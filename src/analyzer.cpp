@@ -122,10 +122,13 @@ int Analyzer::run() {
 
     if (opt_.panel && opt_.reco && !recHits_.empty()) {
         clusters_ = clusterHits(recHits_, opt_.clusterWindowNs);
-        virtMap_ = buildVirtualMap(clusters_, opt_.pixelMm, opt_.virtMm);
+        size_t used = 0;
+        virtMap_ = buildVirtualMap(clusters_, opt_.pixelMm, opt_.virtMm,
+                                   (size_t)opt_.minClusterSize, &used);
         haveVirt_ = true;
-        printf("  reconstruction: %zu hits -> %zu clusters (window %.1f ns, virtual pixels %.1f mm)\n",
-               recHits_.size(), clusters_.size(), opt_.clusterWindowNs, opt_.virtMm);
+        printf("  reconstruction: %zu hits -> %zu clusters (window %.1f ns, %zu used for the COG map, min size %d, virtual pixels %.1f mm)\n",
+               recHits_.size(), clusters_.size(), opt_.clusterWindowNs, used,
+               opt_.minClusterSize, opt_.virtMm);
     }
 
     printf("\nreadout statistics:\n");
@@ -234,8 +237,8 @@ void Analyzer::writeOutputs() {
 
         char vtitle[256];
         snprintf(vtitle, sizeof vtitle,
-                 "Center of gravity on %.1fx%.1f mm virtual pixels (weight: %s)",
-                 opt_.virtMm, opt_.virtMm,
+                 "Center of gravity on %.1fx%.1f mm virtual pixels (1 hit/cluster, min size %d, COG weight: %s)",
+                 opt_.virtMm, opt_.virtMm, opt_.minClusterSize,
                  opt_.mode == AcqMode::Timing ? "ToT" : "amplitude");
         std::string vName = pre + "hitmap_panel_virt";
         if (gp::writeMap(opt_.outdir, opt_.plotdir, vName, virtMap_, vtitle,

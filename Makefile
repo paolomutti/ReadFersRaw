@@ -64,8 +64,9 @@ test: all testdata
 	  echo "virt map lines = $$n (expect 481 = 1 comment + 480 rows at 0.1mm/3mm)"; \
 	  awk -v n=$$n 'BEGIN{exit !(n==481)}' || { echo "FAIL: virt map size"; exit 1; }
 	@s=$$(awk 'NR>1{for(i=1;i<=NF;i++)s+=$$i}END{print s+0}' data/hitmap_panel_virt.dat); \
-	  echo "virt map total weight = $$s (expect > 0)"; \
-	  awk -v s=$$s 'BEGIN{exit !(s>0)}' || { echo "FAIL: virt map empty"; exit 1; }
+	  c=$$(awk 'NR>1 && $$5>=3{n++}END{print n+0}' data/clusters.dat); \
+	  echo "virt map total = $$s, clusters with nhits>=3 = $$c (must be equal, one hit per cluster)"; \
+	  awk -v s=$$s -v c=$$c 'BEGIN{exit !(s==c && s>0)}' || { echo "FAIL: virt map total != accepted clusters"; exit 1; }
 	@c=$$(wc -l < data/clusters.dat); \
 	  echo "clusters.dat lines = $$c (expect > 1)"; \
 	  awk -v c=$$c 'BEGIN{exit !(c>1)}' || { echo "FAIL: clusters.dat"; exit 1; }
