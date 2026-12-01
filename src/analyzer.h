@@ -27,5 +27,6 @@ private:
     uint64_t decodedEvents_ = 0;
     uint64_t hits_ = 0;
     uint64_t badChannelHits_ = 0;
+    uint64_t skippedByMode_ = 0;  // data events rejected by the --mode filter
     std::vector<std::string> inputFiles_;
 };

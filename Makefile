@@ -42,6 +42,12 @@ test: all testdata
 	@peak=$$(awk 'NR>1{if($$2>m){m=$$2;b=$$1}}END{print b}' data/tspect_amp_hist_pixel_67.dat); \
 	  echo "AMP peak (pixel 1:3) at bin center $$peak (expect ~6000)"; \
 	  awk -v p=$$peak 'BEGIN{exit !(p>=5980 && p<=6020)}' || { echo "FAIL: AMP peak pixel 1:3"; exit 1; }
+	@peak=$$(awk 'NR>1{if($$2>m){m=$$2;b=$$1}}END{print b}' data/tspect_tot_hist_pixel_5.dat); \
+	  echo "TSPECT ToT peak (pixel 0:5) at bin center $$peak (expect ~250)"; \
+	  awk -v p=$$peak 'BEGIN{exit !(p>=240 && p<=260)}' || { echo "FAIL: TSPECT ToT peak pixel 0:5"; exit 1; }
+	@peak=$$(awk 'NR>1{if($$2>m){m=$$2;b=$$1}}END{print b}' data/tspect_tot_hist_pixel_67.dat); \
+	  echo "TSPECT ToT peak (pixel 1:3) at bin center $$peak (expect ~450)"; \
+	  awk -v p=$$peak 'BEGIN{exit !(p>=440 && p<=460)}' || { echo "FAIL: TSPECT ToT peak pixel 1:3"; exit 1; }
 	@c=$$(awk 'NR==2{print $$6}' data/hitmap.dat); \
 	  echo "hitmap link0 ch5 = $$c (expect > 0)"; \
 	  awk -v c=$$c 'BEGIN{exit !(c>0)}' || { echo "FAIL: hitmap cell"; exit 1; }

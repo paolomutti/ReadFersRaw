@@ -37,5 +37,9 @@ struct DecodedEvent {
 // (service/start/test/counting/wave or filtered out).
 bool decodeEvent(const RawEvent& ev, AcqMode mode, DecodedEvent& out);
 
+// True if the data qualifier is a timing or spectroscopy data event
+// (i.e. not service/start/test/counting/wave).
+bool isDataDqf(uint8_t dqf);
+
 const char* acqModeName(AcqMode m);
 bool parseAcqMode(const std::string& s, AcqMode& m);

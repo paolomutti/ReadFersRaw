@@ -50,13 +50,15 @@ table : nrows rows x 8 words (event descriptor: size, pointer into the data
 data  : event payloads back-to-back (filler words may sit between events)
 ```
 
-Each event payload is decoded by its data qualifier (DTQ):
+Each event payload is decoded by its data qualifier (DTQ). The payload is the
+`evsize` words pointed to by the descriptor row (the 5-word size/dqf/trgid/
+tstamp header is rebuilt from the descriptor, it is not in the stream):
 
 | mode | DTQ | payload |
 |---|---|---|
-| timing (ToA+ToT) | `0x02` | `word0 = nhits`; then per hit one word: ch[31:26], ToA[25:10] (16 b, 0.5 ns LSB), ToT[9:0] |
-| spectroscopy-timing (ToA+ToT+ADC) | `0x03` | chmask(2 words), qdmask(2 words), then per fired channel: wordE = HG[27:14] \| LG[13:0] (14-bit ADC), wordT = ToA[25:10] \| ToT[9:0] |
-| spectroscopy | `0x01` | like `0x03` but only wordE per channel |
+| timing (ToA+ToT) | `0x02` | `word0` = Tref word (bit31=1); then one hit word per hit: bit31=0, ch[30:25], ToT[24:16] (9 b), ToA[15:0] (16 b, 0.5 ns LSB). Streaming (`0x22`): ToA[24:0], no ToT |
+| spectroscopy-timing (ToA+ToT+ADC) | `0x03` (or `0x13` both gains) | [rel-tstamp word if dqf&0x80], chmask (2 words, high word first), then per fired channel (ascending) an energy entry — one word HG[13:0]/LG[29:16] if dqf&0x10, else 16-bit halves of consecutive words (low half first; en[14] selects LG, en[15]=qd) — then a timing list like `0x02` |
+| spectroscopy | `0x01` | like `0x03` but without the trailing timing list |
 
 Service (`0x2F`), start (`0x0F`), counting, waveform and test events are skipped.
 The A5202 payload bit masks live in `src/fers_format.h` / `src/event_decoder.cpp`

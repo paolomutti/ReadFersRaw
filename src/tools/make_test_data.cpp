@@ -4,7 +4,7 @@
 //   block = [0xFFFFFFFF, 0xFFFFFFFF, (nrows<<8)|link] + table(nrows*8) + data
 // Known content: in sample_timing.frd, pixel (link0,ch5) has ToT ~ 200 LSB and
 // pixel (link1,ch3) has ToT ~ 400 LSB; in sample_spectro_timing.frd the same
-// pixels have HG amplitude ~ 3000 and ~ 6000 counts respectively.
+// pixels have HG amplitude ~ 3000 and ~ 6000 counts and ToT ~ 250 / ~ 450.
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -68,13 +68,22 @@ static void writeFile(const std::string& path, const std::vector<uint32_t>& word
     printf("wrote %s (%zu words)\n", path.c_str(), words.size());
 }
 
+// A5202 hit word: bit31=0, ch[30:25], ToT[24:16], ToA[15:0]
 static uint32_t hitWord(int ch, uint32_t toa, uint32_t tot) {
-    return ((uint32_t)(ch & 0x3F) << 26) | ((toa & 0xFFFF) << 10) | (tot & 0x3FF);
+    return ((uint32_t)(ch & 0x7F) << 25) | ((tot & 0x1FF) << 16) | (toa & 0xFFFF);
+}
+static uint32_t trefWord(std::mt19937& rng) {
+    return 0x80000000u | (rng() & 0x7FFFFFFFu);
 }
 
 int main() {
     std::mt19937 rng(42);
     auto uni = [&](int a, int b) { return std::uniform_int_distribution<int>(a, b)(rng); };
+    auto ampOf = [&](int link, int ch) {  // HG amplitude, hot pixels (0,5)=3000, (1,3)=6000
+        if (link == 0 && ch == 5) return 3000 + uni(-10, 10);
+        if (link == 1 && ch == 3) return 6000 + uni(-10, 10);
+        return uni(100, 12000);
+    };
 
     // ---------------- timing mode file ----------------
     {
@@ -94,13 +103,13 @@ int main() {
                     for (int h = 0; h < nh; h++) chans.push_back(uni(0, 63));
                     if (uni(0, 2) == 0) chans.push_back(link == 0 ? 5 : 3);  // hot pixels
                     std::vector<uint32_t> pl;
-                    pl.push_back((uint32_t)chans.size());
+                    pl.push_back(trefWord(rng));  // Tref word (bit31 = 1)
                     for (int ch : chans) {
                         uint32_t tot;
                         if (link == 0 && ch == 5) tot = 200 + uni(-3, 3);
                         else if (link == 1 && ch == 3) tot = 400 + uni(-3, 3);
-                        else tot = uni(20, 800);
-                        pl.push_back(hitWord(ch, uni(1000, 40000), tot));
+                        else tot = uni(20, 500);
+                        pl.push_back(hitWord(ch, uni(20, 250), tot));
                     }
                     ev.payload = pl;
                     evs.push_back(ev);
@@ -125,7 +134,9 @@ int main() {
                 std::vector<Ev> evs;
                 for (int e = 0; e < 2; e++) {
                     Ev ev;
-                    ev.dqf = 0x03;  // DTQ_TSPECT
+                    // alternate the two energy encodings: 0x03 = one 16-bit
+                    // half per channel, 0x13 = one word with both gains
+                    ev.dqf = (e % 2 == 0) ? 0x03 : 0x13;  // DTQ_TSPECT
                     ev.node = 0;
                     ev.trgid = trg++; ev.tstamp = ts; ev.pktid = trg;
                     ts += 211;
@@ -138,19 +149,31 @@ int main() {
                     uint64_t chmask = 0;
                     for (int ch : chans) chmask |= (1ull << ch);
                     std::vector<uint32_t> pl;
-                    pl.push_back((uint32_t)(chmask & 0xFFFFFFFFu));
-                    pl.push_back((uint32_t)(chmask >> 32));
-                    pl.push_back(0); pl.push_back(0);  // qdmask
+                    pl.push_back((uint32_t)(chmask >> 32));          // high word first
+                    pl.push_back((uint32_t)(chmask & 0xFFFFFFFFu));  // low word
+                    if (ev.dqf & 0x10) {  // both gains, one word per channel
+                        for (int ch : chans) {
+                            uint32_t hg = ampOf(link, ch);
+                            uint32_t lg = hg / 10;
+                            pl.push_back(((lg & 0x3FFF) << 16) | (hg & 0x3FFF));
+                        }
+                    } else {  // 16-bit halves: low half of word, then high half
+                        std::vector<uint32_t> ens;
+                        for (int ch : chans) ens.push_back(ampOf(link, ch) & 0x3FFF);
+                        for (size_t i = 0; i < ens.size(); i += 2) {
+                            uint32_t w = ens[i];
+                            if (i + 1 < ens.size()) w |= (ens[i + 1] << 16);
+                            pl.push_back(w);
+                        }
+                    }
+                    // TSPECT trailing timing list: Tref word + one hit word per channel
+                    pl.push_back(trefWord(rng));
                     for (int ch : chans) {
-                        uint32_t hg, lg, tot = uni(50, 500);
-                        if (link == 0 && ch == 5) hg = 3000 + uni(-10, 10);
-                        else if (link == 1 && ch == 3) hg = 6000 + uni(-10, 10);
-                        else hg = uni(100, 12000);
-                        lg = hg / 10;
-                        uint32_t wE = ((hg & 0x3FFF) << 14) | (lg & 0x3FFF);
-                        uint32_t wT = ((uint32_t)uni(1000, 40000) << 10) | (tot & 0x3FF);
-                        pl.push_back(wE);
-                        pl.push_back(wT);
+                        uint32_t tot;
+                        if (link == 0 && ch == 5) tot = 250 + uni(-3, 3);
+                        else if (link == 1 && ch == 3) tot = 450 + uni(-3, 3);
+                        else tot = uni(20, 500);
+                        pl.push_back(hitWord(ch, uni(20, 250), tot));
                     }
                     ev.payload = pl;
                     evs.push_back(ev);

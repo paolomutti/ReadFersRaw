@@ -74,7 +74,10 @@ int Analyzer::run() {
     reader.readFiles(inputFiles_, [&](const RawEvent& ev) {
         if (dumped < opt_.dump) { dumpEvent(ev); dumped++; }
         DecodedEvent dec;
-        if (!decodeEvent(ev, opt_.mode, dec)) return;
+        if (!decodeEvent(ev, opt_.mode, dec)) {
+            if (isDataDqf(ev.dqf)) skippedByMode_++;
+            return;
+        }
         decodedEvents_++;
         for (const Hit& h : dec.hits) {
             hits_++;
@@ -101,6 +104,10 @@ int Analyzer::run() {
     if (badChannelHits_ > 0)
         printf("  WARNING: %" PRIu64 " hits with channel >= %d (payload layout mismatch?)\n",
                badChannelHits_, opt_.nch);
+    if (skippedByMode_ > 0)
+        printf("  note: %" PRIu64 " data events were skipped by --mode %s "
+               "(see the dqf list above; use --mode auto to decode every data event)\n",
+               skippedByMode_, acqModeName(opt_.mode));
 
     if (opt_.statsOnly) return 0;
     writeOutputs();
@@ -185,6 +192,9 @@ void Analyzer::writeOutputs() {
                 (unsigned long long)stats_.files, (unsigned long long)stats_.blocks,
                 (unsigned long long)stats_.events, (unsigned long long)decodedEvents_,
                 (unsigned long long)hits_);
+        if (skippedByMode_ > 0)
+            fprintf(f, "skipped by --mode %s: %llu\n", acqModeName(opt_.mode),
+                    (unsigned long long)skippedByMode_);
         for (size_t i = 0; i < opt_.pixels.size(); i++) {
             int g = opt_.pixels[i];
             fprintf(f, "pixel %d (link %d ch %d): tot entries=%llu amp entries=%llu\n",

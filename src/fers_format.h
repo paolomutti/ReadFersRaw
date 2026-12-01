@@ -66,32 +66,46 @@ constexpr int    TOT_NBIT        = 9;    // ToT, 9 bit (field is 10 bit wide)
 constexpr double CLK_PERIOD_5202_NS = 8.0;  // FPGA clock period, ns
 
 // ---------------------------------------------------------------------------
-// A5202 event payload layouts (payload = evsize words pointed by a table row)
-//   DTQ_TIMING  (acquisition mode "timing": ToA + ToT):
-//     payload[0]      : [15:0] nhits
-//     payload[1+i]    : hit word, i < nhits
-//                       [31:26] channel (6 bit), [25:10] ToA (16 bit),
-//                       [9:0] ToT (10 bit field, 9 used)
-//   DTQ_TSPECT  (acquisition mode "spectroscopy-timing": ADC + ToA + ToT):
-//     payload[0..1]   : chmask, 64 bit (channel 0 = LSB of payload[0])
-//     payload[2..3]   : qdmask, 64 bit
+// A5202 event payload layouts (payload = the evsize words pointed to by a
+// table row; the 5-word header size/dqf/trgid/tstamp is NOT in the stream,
+// it is rebuilt from the descriptor row - see tdl_ReadRawEvent in FERSlib).
+//
+//   DTQ_TIMING (acquisition mode "timing", ToA + ToT; dqf 0x02 common start,
+//               0x12 common stop, 0x22 streaming):
+//     payload[0]   : Tref word, bit31 = 1, Tref = w[30:0]
+//     payload[1..] : one hit word per hit (nhits = evsize - 1):
+//                    bit31 = 0, ch[30:25] (7 bit, valid < 64),
+//                    ToT[24:16] (9 bit), ToA[15:0] (16 bit, 0.5 ns LSB)
+//                    streaming (dqf & 0xF0 == 0x20): ToA[24:0] (25 bit), no ToT
+//
+//   DTQ_TSPECT (acquisition mode "spectroscopy-timing", ADC + ToA + ToT;
+//               dqf 0x03, or 0x13 if both gains are packed):
+//     payload[p]   : if dqf & 0x80: relative-timestamp word, p starts at 1
+//     payload[p..p+1] : chmask, 64 bit, HIGH 32 bits in payload[p]
+//                    (channel 0 = bit 0 of the low word)
 //     then for each set bit of chmask, channel ascending:
-//                       wordE: [27:14] energy HG (14 bit), [13:0] energy LG (14 bit)
-//                       wordT: [25:10] ToA (16 bit), [9:0] ToT
-//   DTQ_SPECT   (spectroscopy only): like TSPECT but one wordE per channel
-// If your firmware revision packs the payload differently, adjust only the
-// masks below (or in event_decoder.cpp).
+//       dqf & 0x10 (both gains): one word per channel:
+//                    qd = bit15, HG = w[13:0], LG = w[29:16]  (14 bit each)
+//       otherwise: 16-bit halves of consecutive words, starting with the
+//                    low half: en = low16, next ch = high16 of same word, ...
+//                    qd = en[15], if en[14] -> LG else HG, energy = en[13:0]
+//     if dqf & 0x02 (TSPECT): remaining words are a timing list like above
+//                    (Tref words have bit31 = 1, then hit words ToA + ToT)
+//
+//   DTQ_SPECT (spectroscopy only, dqf 0x01): like TSPECT without the
+//               trailing timing list.
 // ---------------------------------------------------------------------------
-constexpr uint32_t HIT_CH_MASK  = 0x3Fu;   // 6 bit channel
-constexpr uint32_t HIT_CH_SHIFT = 26;
-constexpr uint32_t HIT_TOA_MASK = 0xFFFFu; // 16 bit ToA
-constexpr uint32_t HIT_TOA_SHIFT = 10;
-constexpr uint32_t HIT_TOT_MASK = 0x3FFu;  // 10 bit field (TOT_NBIT = 9)
-constexpr uint32_t HIT_TOT_SHIFT = 0;
+constexpr uint32_t TREF_FLAG = 0x80000000u;  // bit31 = 1 marks a Tref word
+constexpr uint32_t TREF_MASK = 0x7FFFFFFFu;  // 31 bit Tref value
 
-constexpr uint32_t LIST_NHITS_MASK = 0xFFFFu; // nhits in payload[0]
+constexpr uint32_t HIT_CH_MASK  = 0x7Fu;     // 7 bit channel (valid < 64)
+constexpr uint32_t HIT_CH_SHIFT = 25;
+constexpr uint32_t HIT_TOT_MASK  = 0x1FFu;   // 9 bit ToT
+constexpr uint32_t HIT_TOT_SHIFT = 16;
+constexpr uint32_t HIT_TOA_MASK  = 0xFFFFu;  // 16 bit ToA (0.5 ns LSB)
+constexpr uint32_t HIT_TOA_SHIFT = 0;
+constexpr uint32_t HIT_TOA_STREAM_MASK = 0x1FFFFFFu; // 25 bit ToA, streaming
 
-constexpr uint32_t EN_HG_MASK  = 0x3FFFu;  // 14 bit
-constexpr uint32_t EN_HG_SHIFT = 14;
-constexpr uint32_t EN_LG_MASK  = 0x3FFFu;
-constexpr uint32_t EN_LG_SHIFT = 0;
+constexpr uint32_t EN_MASK   = 0x3FFFu;  // 14 bit ADC amplitude (HG and LG)
+constexpr uint32_t EN_QD_BIT = 0x8000u;  // qualifier bit in a 16 bit energy half
+constexpr uint32_t EN_LG_BIT = 0x4000u;  // 1 = low gain, 0 = high gain
