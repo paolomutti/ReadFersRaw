@@ -40,12 +40,16 @@ or `link:ch` pairs (`0:3,2:17`); histogram ranges/bins (`--tot-*`, `--amp-*`,
 of channel `ch` inside one 8x8 matrix). Reconstruction: `--reco` (default) /
 `--no-reco`, `--cluster-window NS` (default 100), `--min-cluster-size N`
 (default 3), `--pixel-mm` (default 3.0), `--virt-mm` (default 0.1).
-Live view: `--live` with `--live-interval S` (default 0.5) — while reading, every
-cluster's hit pixels are accumulated on the panel with intensity = ToT
-(timing) / amplitude (spectroscopy-timing) and the panel map PNG is
-re-rendered every interval (`data/live_hitmap_panel.dat/.plt`,
-`data/plot/live_hitmap_panel.png`). Useful to watch the panel while a run is
-being read (e.g. streaming a raw file through a FIFO).
+Live view: `--live` with `--live-interval S` (default 0.5) and
+`--live-terminal TERM` (default `wxt`, try `x11`/`qt` if unavailable) — a
+**gnuplot window is started before the readout begins** on
+`data/plot/live_hitmap_panel_live.gp` (a `pause`/`reread` loop) and, while
+reading, every cluster's hit pixels are accumulated on the panel with
+intensity = ToT (timing) / amplitude (spectroscopy-timing); the reader
+rewrites `data/live_hitmap_panel.dat` every interval and the window replots
+it live. If gnuplot is not available, it falls back to re-rendering
+`data/plot/live_hitmap_panel.png` every interval. Useful to watch the panel
+while a run is being read (e.g. streaming a raw file through a FIFO).
 
 ## Reconstruction
 

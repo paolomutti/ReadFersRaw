@@ -34,10 +34,12 @@ void printUsage(const char* prog) {
 "  --cluster-window NS  clustering time window in ns (default 100)\n"
 "  --min-cluster-size N clusters with fewer hits are not used for the\n"
 "                       center-of-gravity map (default 3)\n"
-"  --live               live view: while reading, show every cluster's hit\n"
-"                       pixels on hitmap_panel with intensity = ToT/amplitude\n"
-"                       and re-render the PNG every --live-interval seconds\n"
+"  --live               live view: start a gnuplot window BEFORE reading and\n"
+"                       update it while reading; shows every cluster's hit pixels\n"
+"                       on hitmap_panel with intensity = ToT/amplitude\n"
 "  --live-interval S    live view refresh interval in seconds (default 0.5)\n"
+"  --live-terminal TERM gnuplot terminal of the live window (default wxt;\n"
+"                       try x11 or qt if wxt is unavailable)\n"
 "  --pixel-mm MM        SiPM pixel pitch in mm (default 3.0)\n"
 "  --virt-mm MM         virtual pixel size in mm (default 0.1)\n"
 "  --out DIR            output data directory (default data)\n"
@@ -124,6 +126,7 @@ bool parseOptions(int argc, char** argv, Options& o) {
         else if (!strcmp(a, "--min-cluster-size")) { if (!needVal(argc, argv, i, v)) return false; o.minClusterSize = atoi(v); }
         else if (!strcmp(a, "--live")) { o.live = true; }
         else if (!strcmp(a, "--live-interval")) { if (!needVal(argc, argv, i, v)) return false; o.liveIntervalS = atof(v); }
+        else if (!strcmp(a, "--live-terminal")) { if (!needVal(argc, argv, i, v)) return false; o.liveTerminal = v; }
         else if (!strcmp(a, "--pixel-mm")) { if (!needVal(argc, argv, i, v)) return false; o.pixelMm = atof(v); }
         else if (!strcmp(a, "--virt-mm")) { if (!needVal(argc, argv, i, v)) return false; o.virtMm = atof(v); }
         else if (!strcmp(a, "--out")) { if (!needVal(argc, argv, i, v)) return false; o.outdir = v; }

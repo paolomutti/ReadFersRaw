@@ -97,6 +97,12 @@ int Analyzer::run() {
             mkdirs(opt_.plotdir);
             streamCl.reset(new StreamClusterer(opt_.clusterWindowNs));
             live.reset(new LiveView(opt_.liveIntervalS));
+            // the gnuplot window must be up before the readout starts
+            if (!live->start(opt_.outdir, opt_.plotdir, opt_.prefix + "live_hitmap_panel",
+                             opt_.liveTerminal, opt_.pngBackend, opt_.mapLog))
+                fprintf(stderr, "note: live gnuplot window not started (gnuplot missing or "
+                                "terminal '%s' unavailable?); falling back to PNG updates every %.2f s\n",
+                        opt_.liveTerminal.c_str(), opt_.liveIntervalS);
         } else {
             fprintf(stderr, "warning: --live requires the panel map (--panel); ignoring --live\n");
         }
@@ -134,10 +140,7 @@ int Analyzer::run() {
                             live->addCluster(out);
                             liveClusters++;
                             if ((liveClusters & 0x3FF) == 0)
-                                live->maybeRender(opt_.outdir, opt_.plotdir,
-                                                  opt_.prefix + "live_hitmap_panel",
-                                                  opt_.pngBackend, opt_.mapLog,
-                                                  stats_.events, liveClusters);
+                                live->maybeRender(stats_.events, liveClusters);
                         }
                     }
                 }
@@ -159,8 +162,7 @@ int Analyzer::run() {
             live->addCluster(out);
             liveClusters++;
         }
-        live->render(opt_.outdir, opt_.plotdir, opt_.prefix + "live_hitmap_panel",
-                     opt_.pngBackend, opt_.mapLog, stats_.events, liveClusters);
+        live->finish(stats_.events, liveClusters);
     }
 
     if (opt_.panel && opt_.reco && !recHits_.empty()) {
