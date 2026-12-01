@@ -65,7 +65,11 @@ HitMap buildPanelMap(const HitMap& links, const std::array<int32_t, 64>& pmap,
     for (int r = 0; r < PANEL_DIM; r++) {
         for (int c = 0; c < PANEL_DIM; c++) {
             int m = (r / PANEL_MATRIX_DIM) * PANEL_MATRICES + (c / PANEL_MATRIX_DIM);
-            int p = (r % PANEL_MATRIX_DIM) * PANEL_MATRIX_DIM + (c % PANEL_MATRIX_DIM);
+            // pixel index inside the 8x8 matrix: the Hamamatsu map numbers
+            // its rows bottom-up (row 0 = bottom of the matrix as displayed),
+            // so panel row r (0 = top) maps to map row 7 - r%8
+            int p = (PANEL_MATRIX_DIM - 1 - (r % PANEL_MATRIX_DIM)) * PANEL_MATRIX_DIM
+                  + (c % PANEL_MATRIX_DIM);
             int ch = inv[p];
             if (ch < links.nch()) panel.add(r, c, links.get(m, ch));
         }

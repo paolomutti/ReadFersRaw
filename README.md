@@ -79,8 +79,11 @@ All data files are plain text, readable by gnuplot:
   8×8 SiPM matrices as a 16×16 gnuplot `matrix` (row 0 = top). Optical link *i*
   is taken as matrix *i* (0 = top-left, 1 = top-right, 2 = bottom-left,
   3 = bottom-right); inside a matrix, A5202 channel `ch` maps to pixel
-  `panelMap[ch]` (row-major 0..63) with the built-in Hamamatsu map
-  (`src/panel_map.cpp`, override with `--panel-map FILE`).
+  `panelMap[ch]` with the built-in Hamamatsu map (`src/panel_map.cpp`,
+  override with `--panel-map FILE`). The map's pixel index is row-major with
+  **row 0 at the bottom** of the 8×8 matrix, i.e. panel row `r` (0 = top) uses
+  map row `7 - r%8` — this orientation was verified cell-by-cell against the
+  Janus raw image of the same run.
   `data/hitmap_panel_xyz.dat` — `panel_row panel_col hits`
 - `data/summary.txt` — statistics
 - `data/plot/*.plt` — gnuplot scripts (`plot ... with boxes`, `... matrix with image`)

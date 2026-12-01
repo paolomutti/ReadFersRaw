@@ -14,7 +14,8 @@ constexpr int PANEL_DIM        = PANEL_MATRIX_DIM * PANEL_MATRICES;  // 16
 constexpr int PANEL_NMATRIX    = PANEL_MATRICES * PANEL_MATRICES;     // 4
 
 // Default Hamamatsu pixel map: HAMAMATSU_PANEL_MAP[ch] = pixel index
-// (row-major 0..63 inside one 8x8 matrix) read out by A5202 channel ch.
+// (row-major 0..63 inside one 8x8 matrix, map row 0 = BOTTOM row of the
+// matrix as displayed) read out by A5202 channel ch.
 extern const std::array<int32_t, 64> HAMAMATSU_PANEL_MAP;
 
 // Load a custom pixel map file: 64 integers (whitespace/comma separated),
