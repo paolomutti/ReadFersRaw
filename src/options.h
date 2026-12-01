@@ -26,6 +26,10 @@ struct Options {
     bool   mapLog = false;
     bool   panel = true;                // also write the 2x2 panel hit map (16x16)
     std::string panelMapFile;           // optional custom pixel map file
+    bool   reco = true;                 // reconstruction: clustering + COG + virtual pixels
+    double clusterWindowNs = 100.0;     // time window for hit clustering, ns
+    double pixelMm = 3.0;               // SiPM pixel pitch, mm
+    double virtMm = 0.1;                // virtual pixel size, mm
     std::string outdir = "data";
     std::string plotdir = "data/plot";
     std::string prefix = "";           // prefix for output file names

@@ -27,6 +27,13 @@ void printUsage(const char* prog) {
 "  --no-panel           do not write the panel hit map\n"
 "  --panel-map FILE     custom pixel map: 64 integers, entry ch = pixel index\n"
 "                       (row-major 0..63 in one 8x8 matrix) of channel ch\n"
+"  --reco / --no-reco   reconstruction: sort hits by time (tstamp+ToA), cluster\n"
+"                       them in a time window, compute the center of gravity\n"
+"                       (weight = ToT in timing mode, amplitude otherwise) and\n"
+"                       fill the oversampled virtual-pixel panel map (default on)\n"
+"  --cluster-window NS  clustering time window in ns (default 100)\n"
+"  --pixel-mm MM        SiPM pixel pitch in mm (default 3.0)\n"
+"  --virt-mm MM         virtual pixel size in mm (default 0.1)\n"
 "  --out DIR            output data directory (default data)\n"
 "  --plot-dir DIR       plot directory for .plt and .png (default data/plot)\n"
 "  --prefix STR         prefix for output file names\n"
@@ -105,6 +112,11 @@ bool parseOptions(int argc, char** argv, Options& o) {
         else if (!strcmp(a, "--panel")) { o.panel = true; }
         else if (!strcmp(a, "--no-panel")) { o.panel = false; }
         else if (!strcmp(a, "--panel-map")) { if (!needVal(argc, argv, i, v)) return false; o.panelMapFile = v; }
+        else if (!strcmp(a, "--reco")) { o.reco = true; }
+        else if (!strcmp(a, "--no-reco")) { o.reco = false; }
+        else if (!strcmp(a, "--cluster-window")) { if (!needVal(argc, argv, i, v)) return false; o.clusterWindowNs = atof(v); }
+        else if (!strcmp(a, "--pixel-mm")) { if (!needVal(argc, argv, i, v)) return false; o.pixelMm = atof(v); }
+        else if (!strcmp(a, "--virt-mm")) { if (!needVal(argc, argv, i, v)) return false; o.virtMm = atof(v); }
         else if (!strcmp(a, "--out")) { if (!needVal(argc, argv, i, v)) return false; o.outdir = v; }
         else if (!strcmp(a, "--plot-dir")) { if (!needVal(argc, argv, i, v)) return false; o.plotdir = v; }
         else if (!strcmp(a, "--prefix")) { if (!needVal(argc, argv, i, v)) return false; o.prefix = v; }

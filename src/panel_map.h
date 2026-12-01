@@ -30,3 +30,8 @@ bool loadPanelMapFile(const std::string& path, std::array<int32_t, 64>& out,
 // is returned and err is set (bad pixel map or fewer than 4 links).
 HitMap buildPanelMap(const HitMap& links, const std::array<int32_t, 64>& pmap,
                      std::string& err);
+
+// Panel pixel (x, y) of a hit on optical link / channel ch, using the same
+// conventions as buildPanelMap (x = column 0..15 left to right, y = row
+// 0..15 bottom to top). Returns false if out of range.
+bool panelXY(const std::array<int32_t, 64>& pmap, int link, int ch, int& x, int& y);

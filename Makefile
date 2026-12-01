@@ -60,7 +60,16 @@ test: all testdata
 	@n=$$(wc -l < data/hitmap_panel.dat); \
 	  echo "panel dat lines = $$n (expect 17 = 1 comment + 16 rows)"; \
 	  awk -v n=$$n 'BEGIN{exit !(n==17)}' || { echo "FAIL: panel dat size"; exit 1; }
-	@for p in data/plot/tot_hist_pixel_5.png data/plot/tspect_amp_hist_pixel_5.png data/plot/hitmap.png data/plot/hitmap_panel.png; do \
+	@n=$$(wc -l < data/hitmap_panel_virt.dat); \
+	  echo "virt map lines = $$n (expect 481 = 1 comment + 480 rows at 0.1mm/3mm)"; \
+	  awk -v n=$$n 'BEGIN{exit !(n==481)}' || { echo "FAIL: virt map size"; exit 1; }
+	@s=$$(awk 'NR>1{for(i=1;i<=NF;i++)s+=$$i}END{print s+0}' data/hitmap_panel_virt.dat); \
+	  echo "virt map total weight = $$s (expect > 0)"; \
+	  awk -v s=$$s 'BEGIN{exit !(s>0)}' || { echo "FAIL: virt map empty"; exit 1; }
+	@c=$$(wc -l < data/clusters.dat); \
+	  echo "clusters.dat lines = $$c (expect > 1)"; \
+	  awk -v c=$$c 'BEGIN{exit !(c>1)}' || { echo "FAIL: clusters.dat"; exit 1; }
+	@for p in data/plot/tot_hist_pixel_5.png data/plot/tspect_amp_hist_pixel_5.png data/plot/hitmap.png data/plot/hitmap_panel.png data/plot/hitmap_panel_virt.png; do \
 	  sig=$$(head -c 8 $$p | od -An -tx1 | tr -d ' \n'); \
 	  echo "$$p sig=$$sig"; \
 	  [ "$$sig" = "89504e470d0a1a0a" ] || { echo "FAIL: bad PNG $$p"; exit 1; }; \

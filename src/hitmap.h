@@ -6,6 +6,7 @@
 // 2D map of hits per pixel: rows = optical links, columns = board channels.
 class HitMap {
 public:
+    HitMap() : nlinks_(0), nch_(0) {}
     HitMap(int nlinks, int nch);
 
     void add(int link, int ch, uint64_t w = 1);

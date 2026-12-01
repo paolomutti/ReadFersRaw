@@ -42,6 +42,18 @@ bool loadPanelMapFile(const std::string& path, std::array<int32_t, 64>& out,
     return true;
 }
 
+bool panelXY(const std::array<int32_t, 64>& pmap, int link, int ch, int& x, int& y) {
+    if (link < 0 || link >= PANEL_NMATRIX || ch < 0 || ch >= 64) return false;
+    int32_t p = pmap[ch];
+    if (p < 0 || p >= 64) return false;
+    int m = link;  // matrix index: 0=TL, 1=TR, 2=BL, 3=BR
+    x = (m % PANEL_MATRICES) * PANEL_MATRIX_DIM + (p % PANEL_MATRIX_DIM);
+    int rtop = (m / PANEL_MATRICES) * PANEL_MATRIX_DIM
+             + (PANEL_MATRIX_DIM - 1 - p / PANEL_MATRIX_DIM);  // map rows are bottom-up
+    y = PANEL_DIM - 1 - rtop;
+    return true;
+}
+
 HitMap buildPanelMap(const HitMap& links, const std::array<int32_t, 64>& pmap,
                      std::string& err) {
     bool seen[64] = {};

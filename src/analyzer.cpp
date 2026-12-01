@@ -6,6 +6,13 @@
 #include "png_plot.h"
 #include <algorithm>
 #include <array>
+
+// Cluster/COG weight of a hit: ToT in timing mode, ADC amplitude otherwise.
+static double hitWeight(const Hit& h, AcqMode mode, bool gainLg) {
+    if (mode == AcqMode::Timing) return h.has_tot ? (double)h.tot_lsb : 1.0;
+    if (h.has_energy) return gainLg ? (double)h.energy_lg : (double)h.energy_hg;
+    return h.has_tot ? (double)h.tot_lsb : 1.0;
+}
 #include <cinttypes>
 #include <cstdio>
 #include <cstring>
@@ -72,6 +79,13 @@ int Analyzer::run() {
     for (size_t i = 0; i < opt_.pixels.size(); i++) sel[opt_.pixels[i]] = i;
     int dumped = 0;
 
+    if (opt_.panel) {
+        pmap_ = HAMAMATSU_PANEL_MAP;
+        std::string merr;
+        if (!opt_.panelMapFile.empty() && !loadPanelMapFile(opt_.panelMapFile, pmap_, merr))
+            fprintf(stderr, "warning: %s; using the built-in Hamamatsu panel map\n", merr.c_str());
+    }
+
     RawFileReader reader;
     reader.readFiles(inputFiles_, [&](const RawEvent& ev) {
         if (dumped < opt_.dump) { dumpEvent(ev); dumped++; }
@@ -84,6 +98,18 @@ int Analyzer::run() {
         for (const Hit& h : dec.hits) {
             hits_++;
             map_.add(h.link, h.ch);
+            if (opt_.panel && opt_.reco) {
+                int px, py;
+                if (panelXY(pmap_, h.link, h.ch, px, py)) {
+                    RecHit r;
+                    r.t_ns = (double)ev.tstamp * CLK_PERIOD_5202_NS
+                           + (double)h.toa_lsb * TOA_LSB_NS;
+                    r.x_mm = (px + 0.5) * opt_.pixelMm;
+                    r.y_mm = (py + 0.5) * opt_.pixelMm;
+                    r.w = hitWeight(h, opt_.mode, opt_.gainLg);
+                    recHits_.push_back(r);
+                }
+            }
             if (h.ch >= opt_.nch) { badChannelHits_++; continue; }
             int g = h.link * opt_.nch + h.ch;
             auto it = sel.find(g);
@@ -93,6 +119,14 @@ int Analyzer::run() {
             if (h.has_energy) ampH_[idx].fill(opt_.gainLg ? h.energy_lg : h.energy_hg);
         }
     }, &stats_);
+
+    if (opt_.panel && opt_.reco && !recHits_.empty()) {
+        clusters_ = clusterHits(recHits_, opt_.clusterWindowNs);
+        virtMap_ = buildVirtualMap(clusters_, opt_.pixelMm, opt_.virtMm);
+        haveVirt_ = true;
+        printf("  reconstruction: %zu hits -> %zu clusters (window %.1f ns, virtual pixels %.1f mm)\n",
+               recHits_.size(), clusters_.size(), opt_.clusterWindowNs, opt_.virtMm);
+    }
 
     printf("\nreadout statistics:\n");
     printf("  files: %" PRIu64 "  blocks: %" PRIu64 "  events: %" PRIu64 "  decoded: %" PRIu64 "  hits: %" PRIu64 "\n",
@@ -168,12 +202,8 @@ void Analyzer::writeOutputs() {
 
     // 2x2 panel of 8x8 SiPM matrices (link i = matrix i, Hamamatsu pixel map)
     if (opt_.panel) {
-        std::array<int32_t, 64> pmap = HAMAMATSU_PANEL_MAP;
-        std::string merr;
-        if (!opt_.panelMapFile.empty() && !loadPanelMapFile(opt_.panelMapFile, pmap, merr))
-            fprintf(stderr, "warning: %s; using the built-in Hamamatsu panel map\n", merr.c_str());
         std::string perr;
-        HitMap panel = buildPanelMap(map_, pmap, perr);
+        HitMap panel = buildPanelMap(map_, pmap_, perr);
         if (!perr.empty()) {
             fprintf(stderr, "warning: panel hit map not built: %s\n", perr.c_str());
         } else {
@@ -192,6 +222,32 @@ void Analyzer::writeOutputs() {
                     png::renderMapPng(panel, lg, ptitle, pp, "PANEL X", "PANEL Y", true);
                 });
             }
+        }
+    }
+
+    // reconstruction: clusters + center of gravity on oversampled virtual pixels
+    if (opt_.panel && opt_.reco && haveVirt_) {
+        std::string clName = pre + "clusters";
+        if (writeClustersDat(opt_.outdir + "/" + clName + ".dat", clusters_))
+            printf("wrote %s/%s.dat (%zu clusters)\n",
+                   opt_.outdir.c_str(), clName.c_str(), clusters_.size());
+
+        char vtitle[256];
+        snprintf(vtitle, sizeof vtitle,
+                 "Center of gravity on %.1fx%.1f mm virtual pixels (weight: %s)",
+                 opt_.virtMm, opt_.virtMm,
+                 opt_.mode == AcqMode::Timing ? "ToT" : "amplitude");
+        std::string vName = pre + "hitmap_panel_virt";
+        if (gp::writeMap(opt_.outdir, opt_.plotdir, vName, virtMap_, vtitle,
+                         vName + ".png", "virtual pixel x", "virtual pixel y (0 = bottom)",
+                         "# virtual pixel y x hits", true)) {
+            printf("wrote %s/%s.dat (+ _xyz.dat, + .plt)\n", opt_.outdir.c_str(), vName.c_str());
+            pltPaths.push_back(opt_.plotdir + "/" + vName + ".plt");
+            bool lg = opt_.mapLog;
+            std::string pp = opt_.plotdir + "/" + vName + ".png";
+            builtinJobs.push_back([vm = virtMap_, lg, vt = std::string(vtitle), pp]() {
+                png::renderMapPng(vm, lg, vt, pp, "VIRT X", "VIRT Y", true);
+            });
         }
     }
 

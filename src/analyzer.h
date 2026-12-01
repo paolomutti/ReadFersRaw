@@ -3,6 +3,8 @@
 #include "raw_reader.h"
 #include "histogram.h"
 #include "hitmap.h"
+#include "reconstruction.h"
+#include <array>
 #include <vector>
 #include <string>
 
@@ -29,4 +31,10 @@ private:
     uint64_t badChannelHits_ = 0;
     uint64_t skippedByMode_ = 0;  // data events rejected by the --mode filter
     std::vector<std::string> inputFiles_;
+    // reconstruction state
+    std::array<int32_t, 64> pmap_;
+    std::vector<RecHit> recHits_;
+    std::vector<Cluster> clusters_;
+    HitMap virtMap_;
+    bool haveVirt_ = false;
 };

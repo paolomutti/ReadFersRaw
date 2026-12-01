@@ -76,15 +76,17 @@ bool writeMap(const std::string& outdir, const std::string& plotdir,
         // bottom), 0-based tick labels on both axes (like the Janus image)
         snprintf(rbuf, sizeof rbuf, "[0.5:%.1f]", map.nlinks() + 0.5);
         s += "set yrange " + std::string(rbuf) + "\n";
+        int step = 1;
+        while (map.nch() / step > 32 || map.nlinks() / step > 32) step *= 2;
         std::string xt, yt;
-        for (int i = 1; i <= map.nch(); i++) {
+        for (int i = 1; i <= map.nch(); i += step) {
             char b[32];
-            snprintf(b, sizeof b, "'%d' %d%s", i - 1, i, i == map.nch() ? "" : ", ");
+            snprintf(b, sizeof b, "'%d' %d%s", i - 1, i, i + step > map.nch() ? "" : ", ");
             xt += b;
         }
-        for (int i = 1; i <= map.nlinks(); i++) {
+        for (int i = 1; i <= map.nlinks(); i += step) {
             char b[32];
-            snprintf(b, sizeof b, "'%d' %d%s", i - 1, i, i == map.nlinks() ? "" : ", ");
+            snprintf(b, sizeof b, "'%d' %d%s", i - 1, i, i + step > map.nlinks() ? "" : ", ");
             yt += b;
         }
         s += "set xtics (" + xt + ")\n";

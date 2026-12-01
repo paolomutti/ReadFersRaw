@@ -317,8 +317,9 @@ bool renderMapPng(const HitMap& map, bool logScale, const std::string& title,
     const int L = 70, R = 30, T = 60, B = 70;
     // adaptive cell size so the cells stay square and the map fits nicely
     int cs = 640 / std::max(map.nch(), map.nlinks());
-    if (cs < 8) cs = 8;
+    if (cs < 1) cs = 1;
     if (cs > 32) cs = 32;
+    const int fcs = cs > 1 ? cs - 1 : 1;  // filled cell size (square) px
     int W = L + map.nch() * cs + R;
     int H = T + map.nlinks() * cs + B;
     Image img(W, H);
@@ -337,7 +338,7 @@ bool renderMapPng(const HitMap& map, bool logScale, const std::string& title,
             }
             t = std::min(1.0, std::max(0.0, t));
             Rgb col = janusPaletteColor(t);  // same colormap as the Janus reference image
-            img.fillRect(L + c * cs, T + sr * cs, cs - 1, cs - 1, col.r, col.g, col.b);
+            img.fillRect(L + c * cs, T + sr * cs, fcs, fcs, col.r, col.g, col.b);
         }
     }
     img.rect(L, T, map.nch() * cs, map.nlinks() * cs, 0, 0, 0);
