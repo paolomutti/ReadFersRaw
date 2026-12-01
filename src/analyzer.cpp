@@ -1,0 +1,201 @@
+#include "analyzer.h"
+#include "event_decoder.h"
+#include "fers_format.h"
+#include "gnuplot_out.h"
+#include "png_plot.h"
+#include <algorithm>
+#include <cinttypes>
+#include <cstdio>
+#include <cstring>
+#include <functional>
+#include <dirent.h>
+#include <map>
+#include <sys/stat.h>
+
+static void mkdirs(const std::string& p) {
+    std::string cur;
+    for (size_t i = 0; i < p.size(); i++) {
+        cur += p[i];
+        if (p[i] == '/' || i + 1 == p.size()) {
+            if (!cur.empty() && cur != "/") mkdir(cur.c_str(), 0755);
+        }
+    }
+}
+
+static std::vector<std::string> listFiles(const std::string& dir, const std::string& ext) {
+    std::vector<std::string> out;
+    DIR* d = opendir(dir.c_str());
+    if (!d) return out;
+    struct dirent* e;
+    while ((e = readdir(d))) {
+        std::string fn = e->d_name;
+        if (fn.size() > ext.size() && fn.substr(fn.size() - ext.size()) == ext)
+            out.push_back(dir + "/" + fn);
+    }
+    closedir(d);
+    std::sort(out.begin(), out.end());
+    return out;
+}
+
+Analyzer::Analyzer(const Options& o)
+    : opt_(o), map_(o.nlinks, o.nch) {
+    for (size_t i = 0; i < o.pixels.size(); i++) {
+        totH_.emplace_back(o.totMin, o.totMax, o.totBins);
+        ampH_.emplace_back(o.ampMin, o.ampMax, o.ampBins);
+    }
+}
+
+void Analyzer::dumpEvent(const RawEvent& ev) {
+    printf("event link=%d node=%d dqf=0x%02X size=%u trgid=%" PRIu64 " tstamp=%" PRIu64 "\n",
+           ev.link, ev.node, ev.dqf, ev.evsize, ev.trgid, ev.tstamp);
+    for (size_t i = 0; i < ev.payload.size(); i++)
+        printf("  [%3zu] 0x%08X\n", i, ev.payload[i]);
+}
+
+int Analyzer::run() {
+    if (!opt_.inputs.empty()) {
+        inputFiles_ = opt_.inputs;
+    } else {
+        inputFiles_ = listFiles(opt_.inputDir, opt_.ext);
+        if (inputFiles_.empty()) {
+            fprintf(stderr, "error: no '*%s' files found in '%s' (use --input or --input-dir)\n",
+                    opt_.ext.c_str(), opt_.inputDir.c_str());
+            return 1;
+        }
+    }
+    printf("input files:\n");
+    for (auto& f : inputFiles_) printf("  %s\n", f.c_str());
+
+    std::map<int, size_t> sel;  // global pixel id -> index in opt_.pixels
+    for (size_t i = 0; i < opt_.pixels.size(); i++) sel[opt_.pixels[i]] = i;
+    int dumped = 0;
+
+    RawFileReader reader;
+    reader.readFiles(inputFiles_, [&](const RawEvent& ev) {
+        if (dumped < opt_.dump) { dumpEvent(ev); dumped++; }
+        DecodedEvent dec;
+        if (!decodeEvent(ev, opt_.mode, dec)) return;
+        decodedEvents_++;
+        for (const Hit& h : dec.hits) {
+            hits_++;
+            map_.add(h.link, h.ch);
+            if (h.ch >= opt_.nch) { badChannelHits_++; continue; }
+            int g = h.link * opt_.nch + h.ch;
+            auto it = sel.find(g);
+            if (it == sel.end()) continue;
+            size_t idx = it->second;
+            if (h.has_tot) totH_[idx].fill(h.tot_lsb);
+            if (h.has_energy) ampH_[idx].fill(opt_.gainLg ? h.energy_lg : h.energy_hg);
+        }
+    }, &stats_);
+
+    printf("\nreadout statistics:\n");
+    printf("  files: %" PRIu64 "  blocks: %" PRIu64 "  events: %" PRIu64 "  decoded: %" PRIu64 "  hits: %" PRIu64 "\n",
+           stats_.files, stats_.blocks, stats_.events, decodedEvents_, hits_);
+    printf("  skipped words (resync/fillers): %" PRIu64 "  crc errors: %" PRIu64 "\n",
+           stats_.skipped_words, stats_.crc_errors);
+    for (auto& kv : stats_.per_link)
+        printf("  link %d: %" PRIu64 " events\n", kv.first, kv.second);
+    for (auto& kv : stats_.per_dqf)
+        printf("  dqf 0x%02X: %" PRIu64 " events\n", kv.first, kv.second);
+    if (badChannelHits_ > 0)
+        printf("  WARNING: %" PRIu64 " hits with channel >= %d (payload layout mismatch?)\n",
+               badChannelHits_, opt_.nch);
+
+    if (opt_.statsOnly) return 0;
+    writeOutputs();
+    return 0;
+}
+
+void Analyzer::writeOutputs() {
+    mkdirs(opt_.outdir);
+    mkdirs(opt_.plotdir);
+
+    const std::string pre = opt_.prefix;
+
+    // 1) write all gnuplot-readable data files and .plt scripts
+    std::vector<std::string> pltPaths;                 // scripts to run through gnuplot
+    std::vector<std::function<void()>> builtinJobs;    // fallback PNG renders
+
+    for (size_t i = 0; i < opt_.pixels.size(); i++) {
+        int g = opt_.pixels[i];
+        int link = g / opt_.nch, ch = g % opt_.nch;
+
+        std::string totName = pre + "tot_hist_pixel_" + std::to_string(g);
+        std::string ampName = pre + "amp_hist_pixel_" + std::to_string(g);
+        char title[256];
+
+        snprintf(title, sizeof title, "ToT histogram - pixel %d (link %d, ch %d)", g, link, ch);
+        if (gp::writeHist(opt_.outdir, opt_.plotdir, totName, totH_[i], title,
+                          "ToT [LSB]", totName + ".png")) {
+            printf("wrote %s/%s.dat (+ .plt)\n", opt_.outdir.c_str(), totName.c_str());
+            pltPaths.push_back(opt_.plotdir + "/" + totName + ".plt");
+            const Hist1D* h = &totH_[i];
+            std::string t = title, xl = "ToT [LSB]", pp = opt_.plotdir + "/" + totName + ".png";
+            builtinJobs.push_back([h, t, xl, pp]() { png::renderHistPng(*h, t, xl, pp); });
+        }
+
+        snprintf(title, sizeof title, "ADC amplitude histogram - pixel %d (link %d, ch %d)", g, link, ch);
+        std::string ampXl = std::string("ADC amplitude [counts, ") + (opt_.gainLg ? "LG" : "HG") + "]";
+        if (gp::writeHist(opt_.outdir, opt_.plotdir, ampName, ampH_[i], title, ampXl, ampName + ".png")) {
+            printf("wrote %s/%s.dat (+ .plt)\n", opt_.outdir.c_str(), ampName.c_str());
+            pltPaths.push_back(opt_.plotdir + "/" + ampName + ".plt");
+            const Hist1D* h = &ampH_[i];
+            std::string t = title, pp = opt_.plotdir + "/" + ampName + ".png";
+            builtinJobs.push_back([h, t, ampXl, pp]() { png::renderHistPng(*h, t, ampXl, pp); });
+        }
+    }
+
+    std::string mapName = pre + "hitmap";
+    if (gp::writeMap(opt_.outdir, opt_.plotdir, mapName, map_,
+                     "Hits per pixel (rows = optical link, cols = channel)", mapName + ".png")) {
+        printf("wrote %s/%s.dat (+ _xyz.dat, + .plt)\n", opt_.outdir.c_str(), mapName.c_str());
+        pltPaths.push_back(opt_.plotdir + "/" + mapName + ".plt");
+        const HitMap* m = &map_;
+        bool lg = opt_.mapLog;
+        std::string pp = opt_.plotdir + "/" + mapName + ".png";
+        builtinJobs.push_back([m, lg, pp]() { png::renderMapPng(*m, lg, "Hits per pixel (link x channel)", pp); });
+    }
+
+    // 2) produce the PNGs in plotdir
+    if (opt_.makePng) {
+        PngBackend be = opt_.pngBackend;
+        if (be == PngBackend::Auto)
+            be = gp::gnuplotAvailable() ? PngBackend::Gnuplot : PngBackend::Builtin;
+        if (be == PngBackend::Gnuplot) {
+            if (gp::gnuplotAvailable()) {
+                int n = gp::runGnuplotFiles(pltPaths);
+                printf("gnuplot: %d/%zu plot scripts executed -> PNGs in %s\n",
+                       n, pltPaths.size(), opt_.plotdir.c_str());
+            } else {
+                fprintf(stderr, "warning: --png-backend gnuplot but gnuplot is not installed; no PNGs written\n");
+            }
+        } else {
+            for (auto& j : builtinJobs) j();
+            printf("built-in renderer: %zu PNGs written to %s (install gnuplot for nicer plots via .plt)\n",
+                   builtinJobs.size(), opt_.plotdir.c_str());
+        }
+    }
+
+    // summary
+    std::string sp = opt_.outdir + "/" + pre + "summary.txt";
+    FILE* f = fopen(sp.c_str(), "w");
+    if (f) {
+        fprintf(f, "files: %llu\nblocks: %llu\nevents: %llu\ndecoded events: %llu\nhits: %llu\n",
+                (unsigned long long)stats_.files, (unsigned long long)stats_.blocks,
+                (unsigned long long)stats_.events, (unsigned long long)decodedEvents_,
+                (unsigned long long)hits_);
+        for (size_t i = 0; i < opt_.pixels.size(); i++) {
+            int g = opt_.pixels[i];
+            fprintf(f, "pixel %d (link %d ch %d): tot entries=%llu amp entries=%llu\n",
+                    g, g / opt_.nch, g % opt_.nch,
+                    (unsigned long long)totH_[i].entries(),
+                    (unsigned long long)ampH_[i].entries());
+        }
+        fclose(f);
+        printf("wrote %s\n", sp.c_str());
+    }
+
+    if (opt_.makePng && opt_.pngBackend == PngBackend::Auto && gp::gnuplotAvailable())
+        printf("note: re-run anytime with `make plots` to re-render all data/plot/*.plt with gnuplot\n");
+}

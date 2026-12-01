@@ -1,0 +1,6 @@
+bin/
+*.o
+data/*.dat
+data/*.txt
+data/plot/
+data/sample_*.frd

@@ -1,0 +1,64 @@
+CXX      ?= g++
+CXXFLAGS ?= -O2 -std=c++17 -Wall -Wextra
+BIN      := bin
+
+SRC := $(filter-out src/tools/%,$(wildcard src/*.cpp))
+OBJ := $(SRC:.cpp=.o)
+HDR := $(wildcard src/*.h)
+
+.PHONY: all testdata test plots clean
+
+all: $(BIN)/rawread
+
+$(BIN)/rawread: $(OBJ) | $(BIN)
+	$(CXX) $(CXXFLAGS) -o $@ $(OBJ)
+
+$(BIN):
+	mkdir -p $(BIN)
+
+src/%.o: src/%.cpp $(HDR)
+	$(CXX) $(CXXFLAGS) -c -o $@ $<
+
+$(BIN)/make_test_data: src/tools/make_test_data.cpp | $(BIN)
+	$(CXX) $(CXXFLAGS) -o $@ $<
+
+# synthetic raw files in data/ (format reference + end-to-end test)
+testdata: $(BIN)/make_test_data
+	./$(BIN)/make_test_data
+
+# end-to-end test on the synthetic files
+test: all testdata
+	./$(BIN)/rawread --input data/sample_timing.frd --mode timing --pixels 0:5,1:3 --out data --plot-dir data/plot
+	./$(BIN)/rawread --input data/sample_spectro_timing.frd --mode spectroscopy-timing --pixels 0:5,1:3 --out data --plot-dir data/plot --prefix tspect_
+	@peak=$$(awk 'NR>1{if($$2>m){m=$$2;b=$$1}}END{print b}' data/tot_hist_pixel_5.dat); \
+	  echo "ToT peak (pixel 0:5) at bin center $$peak (expect ~200)"; \
+	  awk -v p=$$peak 'BEGIN{exit !(p>=190 && p<=210)}' || { echo "FAIL: ToT peak pixel 0:5"; exit 1; }
+	@peak=$$(awk 'NR>1{if($$2>m){m=$$2;b=$$1}}END{print b}' data/tot_hist_pixel_67.dat); \
+	  echo "ToT peak (pixel 1:3) at bin center $$peak (expect ~400)"; \
+	  awk -v p=$$peak 'BEGIN{exit !(p>=390 && p<=410)}' || { echo "FAIL: ToT peak pixel 1:3"; exit 1; }
+	@peak=$$(awk 'NR>1{if($$2>m){m=$$2;b=$$1}}END{print b}' data/tspect_amp_hist_pixel_5.dat); \
+	  echo "AMP peak (pixel 0:5) at bin center $$peak (expect ~3000)"; \
+	  awk -v p=$$peak 'BEGIN{exit !(p>=2980 && p<=3020)}' || { echo "FAIL: AMP peak pixel 0:5"; exit 1; }
+	@peak=$$(awk 'NR>1{if($$2>m){m=$$2;b=$$1}}END{print b}' data/tspect_amp_hist_pixel_67.dat); \
+	  echo "AMP peak (pixel 1:3) at bin center $$peak (expect ~6000)"; \
+	  awk -v p=$$peak 'BEGIN{exit !(p>=5980 && p<=6020)}' || { echo "FAIL: AMP peak pixel 1:3"; exit 1; }
+	@c=$$(awk 'NR==2{print $$6}' data/hitmap.dat); \
+	  echo "hitmap link0 ch5 = $$c (expect > 0)"; \
+	  awk -v c=$$c 'BEGIN{exit !(c>0)}' || { echo "FAIL: hitmap cell"; exit 1; }
+	@for p in data/plot/tot_hist_pixel_5.png data/plot/tspect_amp_hist_pixel_5.png data/plot/hitmap.png; do \
+	  sig=$$(head -c 8 $$p | od -An -tx1 | tr -d ' \n'); \
+	  echo "$$p sig=$$sig"; \
+	  [ "$$sig" = "89504e470d0a1a0a" ] || { echo "FAIL: bad PNG $$p"; exit 1; }; \
+	done
+	@echo "ALL TESTS PASSED"
+
+# render all gnuplot scripts in data/plot (PNGs) - requires gnuplot
+plots:
+	@if command -v gnuplot >/dev/null 2>&1; then \
+	  for f in data/plot/*.plt; do gnuplot $$f && echo "gnuplot: $$f"; done; \
+	else echo "gnuplot not installed; PNGs are rendered by rawread itself (see data/plot/*.png)"; fi
+
+clean:
+	rm -rf $(BIN) src/*.o
+	rm -f data/sample_timing.frd data/sample_spectro_timing.frd
+	rm -f data/*.dat data/*.txt data/plot/*.plt data/plot/*.png

@@ -1,0 +1,42 @@
+#pragma once
+#include <string>
+#include <vector>
+#include "event_decoder.h"
+
+// How the PNG plots in plotdir are produced.
+enum class PngBackend {
+    Auto,     // gnuplot if installed, else the built-in renderer
+    Gnuplot,  // gnuplot only (from the .plt scripts)
+    Builtin   // built-in renderer only (no external tool)
+};
+
+struct Options {
+    std::vector<std::string> inputs;   // raw files
+    std::string inputDir;              // or directory to scan
+    std::string ext = ".frd";          // extension filter for inputDir
+    AcqMode mode = AcqMode::Auto;
+    std::vector<int> pixels;           // global pixel ids (link*64 + ch)
+    double totMin = 0, totMax = 1024;
+    int    totBins = 256;
+    double ampMin = 0, ampMax = 16384;
+    int    ampBins = 1024;
+    bool   gainLg = false;             // amplitude from LG instead of HG
+    int    nlinks = 8;
+    int    nch = 64;
+    bool   mapLog = false;
+    std::string outdir = "data";
+    std::string plotdir = "data/plot";
+    std::string prefix = "";           // prefix for output file names
+    bool   makePng = true;
+    PngBackend pngBackend = PngBackend::Auto;  // PNG producer (default: gnuplot if present)
+    int    dump = 0;                   // dump first N raw events to stdout
+    bool   statsOnly = false;
+};
+
+// Parse argv. Returns false on error (message printed).
+bool parseOptions(int argc, char** argv, Options& o);
+
+void printUsage(const char* prog);
+
+// Parse a pixel list like "0,5,130" (global = link*64+ch) or "0:3,2:17" (link:ch)
+bool parsePixels(const std::string& s, int nch, std::vector<int>& out);

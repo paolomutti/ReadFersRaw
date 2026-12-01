@@ -1,0 +1,93 @@
+#include "gnuplot_out.h"
+#include <cstdio>
+#include <cstdlib>
+#include <dirent.h>
+#include <cstring>
+#include <string>
+#include <vector>
+
+namespace gp {
+
+static bool writeFile(const std::string& path, const std::string& content) {
+    FILE* f = fopen(path.c_str(), "w");
+    if (!f) return false;
+    fputs(content.c_str(), f);
+    fclose(f);
+    return true;
+}
+
+bool writeHist(const std::string& outdir, const std::string& plotdir,
+               const std::string& name, const Hist1D& h,
+               const std::string& title, const std::string& xlabel,
+               const std::string& pngName) {
+    std::string dat = outdir + "/" + name + ".dat";
+    if (!h.writeDat(dat)) return false;
+
+    std::string relDat = dat;             // relative to project root
+    std::string plt = plotdir + "/" + name + ".plt";
+    std::string png = plotdir + "/" + pngName;
+    std::string s;
+    s += "set terminal pngcairo size 900,650 enhanced font 'sans,12'\n";
+    s += "set output '" + png + "'\n";
+    s += "set title '" + title + "'\n";
+    s += "set xlabel '" + xlabel + "'\n";
+    s += "set ylabel 'counts'\n";
+    s += "set grid\n";
+    s += "set style fill solid 0.6 border -1\n";
+    s += "plot '" + relDat + "' using 1:2 with boxes notitle\n";
+    return writeFile(plt, s);
+}
+
+bool writeMap(const std::string& outdir, const std::string& plotdir,
+              const std::string& name, const HitMap& map,
+              const std::string& title, const std::string& pngName) {
+    std::string dat = outdir + "/" + name + ".dat";
+    if (!map.writeMatrixDat(dat)) return false;
+    map.writeXyzDat(outdir + "/" + name + "_xyz.dat");
+
+    std::string plt = plotdir + "/" + name + ".plt";
+    std::string png = plotdir + "/" + pngName;
+    std::string s;
+    s += "set terminal pngcairo size 1000,450 enhanced font 'sans,12'\n";
+    s += "set output '" + png + "'\n";
+    s += "set title '" + title + "'\n";
+    s += "set xlabel 'channel'\n";
+    s += "set ylabel 'link (optical link / board)'\n";
+    s += "set cblabel 'hits'\n";
+    s += "set palette defined (0 'white', 0.4 'gold', 0.75 'red', 1 'black')\n";
+    s += "set xrange [0:" + std::to_string(map.nch()) + "]\n";
+    s += "set yrange [" + std::to_string(map.nlinks() - 1) + ":0]\n";
+    s += "plot '" + dat + "' matrix with image notitle\n";
+    return writeFile(plt, s);
+}
+
+bool gnuplotAvailable() {
+    return system("command -v gnuplot >/dev/null 2>&1") == 0;
+}
+
+int runGnuplotFiles(const std::vector<std::string>& pltPaths) {
+    if (!gnuplotAvailable()) return 0;
+    int n = 0;
+    for (auto& p : pltPaths) {
+        std::string cmd = "gnuplot '" + p + "'";
+        if (system(cmd.c_str()) == 0) n++;
+        else fprintf(stderr, "warning: gnuplot failed on %s\n", p.c_str());
+    }
+    return n;
+}
+
+int runGnuplot(const std::string& plotdir) {
+    DIR* d = opendir(plotdir.c_str());
+    if (!d) return 0;
+    struct dirent* e;
+    std::vector<std::string> plts;
+    while ((e = readdir(d))) {
+        std::string fn = e->d_name;
+        if (fn.size() > 4 && fn.substr(fn.size() - 4) == ".plt")
+            plts.push_back(plotdir + "/" + fn);
+    }
+    closedir(d);
+    return runGnuplotFiles(plts);
+}
+
+} // namespace gp
