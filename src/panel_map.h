@@ -1,0 +1,30 @@
+#pragma once
+#include <array>
+#include <cstdint>
+#include <string>
+#include "hitmap.h"
+
+// 2x2 panel of 8x8 Hamamatsu SiPM matrices, one matrix per A5202 board
+// (optical link): matrix 0 = top-left, 1 = top-right, 2 = bottom-left,
+// 3 = bottom-right. The panel is 16x16 pixels; panel pixel (r, c) with
+// r, c in 0..15 (r = 0 is the top row, c = 0 the left column).
+constexpr int PANEL_MATRIX_DIM = 8;                                  // 8x8 SiPM per matrix
+constexpr int PANEL_MATRICES   = 2;                                  // 2x2 matrices
+constexpr int PANEL_DIM        = PANEL_MATRIX_DIM * PANEL_MATRICES;  // 16
+constexpr int PANEL_NMATRIX    = PANEL_MATRICES * PANEL_MATRICES;     // 4
+
+// Default Hamamatsu pixel map: HAMAMATSU_PANEL_MAP[ch] = pixel index
+// (row-major 0..63 inside one 8x8 matrix) read out by A5202 channel ch.
+extern const std::array<int32_t, 64> HAMAMATSU_PANEL_MAP;
+
+// Load a custom pixel map file: 64 integers (whitespace/comma separated),
+// entry ch = pixel index of channel ch inside one 8x8 matrix.
+// Returns false and sets err on failure.
+bool loadPanelMapFile(const std::string& path, std::array<int32_t, 64>& out,
+                      std::string& err);
+
+// Build the 16x16 panel hit map from the per-link/per-channel map.
+// Optical link i is taken as matrix i (i = 0..3). On failure an empty map
+// is returned and err is set (bad pixel map or fewer than 4 links).
+HitMap buildPanelMap(const HitMap& links, const std::array<int32_t, 64>& pmap,
+                     std::string& err);

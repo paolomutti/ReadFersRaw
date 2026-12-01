@@ -24,6 +24,8 @@ struct Options {
     int    nlinks = 8;
     int    nch = 64;
     bool   mapLog = false;
+    bool   panel = true;                // also write the 2x2 panel hit map (16x16)
+    std::string panelMapFile;           // optional custom pixel map file
     std::string outdir = "data";
     std::string plotdir = "data/plot";
     std::string prefix = "";           // prefix for output file names

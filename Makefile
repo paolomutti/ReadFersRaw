@@ -51,7 +51,16 @@ test: all testdata
 	@c=$$(awk 'NR==2{print $$6}' data/hitmap.dat); \
 	  echo "hitmap link0 ch5 = $$c (expect > 0)"; \
 	  awk -v c=$$c 'BEGIN{exit !(c>0)}' || { echo "FAIL: hitmap cell"; exit 1; }
-	@for p in data/plot/tot_hist_pixel_5.png data/plot/tspect_amp_hist_pixel_5.png data/plot/hitmap.png; do \
+	@c=$$(awk 'NR==6{print $$5}' data/hitmap_panel.dat); \
+	  echo "panel (row 4, col 4) [link0 ch5 -> pixel 36] = $$c (expect > 0)"; \
+	  awk -v c=$$c 'BEGIN{exit !(c>0)}' || { echo "FAIL: panel cell (4,4)"; exit 1; }
+	@c=$$(awk 'NR==6{print $$14}' data/hitmap_panel.dat); \
+	  echo "panel (row 4, col 13) [link1 ch3 -> pixel 37] = $$c (expect > 0)"; \
+	  awk -v c=$$c 'BEGIN{exit !(c>0)}' || { echo "FAIL: panel cell (4,13)"; exit 1; }
+	@n=$$(wc -l < data/hitmap_panel.dat); \
+	  echo "panel dat lines = $$n (expect 17 = 1 comment + 16 rows)"; \
+	  awk -v n=$$n 'BEGIN{exit !(n==17)}' || { echo "FAIL: panel dat size"; exit 1; }
+	@for p in data/plot/tot_hist_pixel_5.png data/plot/tspect_amp_hist_pixel_5.png data/plot/hitmap.png data/plot/hitmap_panel.png; do \
 	  sig=$$(head -c 8 $$p | od -An -tx1 | tr -d ' \n'); \
 	  echo "$$p sig=$$sig"; \
 	  [ "$$sig" = "89504e470d0a1a0a" ] || { echo "FAIL: bad PNG $$p"; exit 1; }; \

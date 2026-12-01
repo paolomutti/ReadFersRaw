@@ -19,7 +19,8 @@ public:
     //   plot 'file' matrix with image
     bool writeMatrixDat(const std::string& path) const;
     // "x y z" file (link, ch, hits), for splot/pm3d
-    bool writeXyzDat(const std::string& path) const;
+    bool writeXyzDat(const std::string& path,
+                     const std::string& header = "# link channel hits") const;
 
 private:
     int nlinks_, nch_;

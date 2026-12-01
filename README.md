@@ -35,7 +35,9 @@ or `link:ch` pairs (`0:3,2:17`); histogram ranges/bins (`--tot-*`, `--amp-*`,
 `--gain hg|lg`); hit-map geometry (`--nlinks`, `--nch`, `--map-log`);
 `--out data --plot-dir data/plot`, `--prefix`, `--no-png`, `--png-backend auto|gnuplot|builtin`
 (`--gnuplot` = `--png-backend gnuplot`), `--dump N` (hex-dump first N raw events),
-`--stats-only`.
+`--stats-only`. Panel hit map: `--panel` (default) / `--no-panel`, and
+`--panel-map FILE` for a custom pixel map (64 integers, entry `ch` = pixel index
+of channel `ch` inside one 8x8 matrix).
 
 ## What it reads
 
@@ -73,6 +75,13 @@ All data files are plain text, readable by gnuplot:
 - `data/amp_hist_pixel_<id>.dat` — same for the ADC amplitude
 - `data/hitmap.dat` — gnuplot `matrix` (rows = link, cols = channel);
   `data/hitmap_xyz.dat` — `link channel hits`
+- `data/hitmap_panel.dat` — **panel hit map**: the 2×2 arrangement of the four
+  8×8 SiPM matrices as a 16×16 gnuplot `matrix` (row 0 = top). Optical link *i*
+  is taken as matrix *i* (0 = top-left, 1 = top-right, 2 = bottom-left,
+  3 = bottom-right); inside a matrix, A5202 channel `ch` maps to pixel
+  `panelMap[ch]` (row-major 0..63) with the built-in Hamamatsu map
+  (`src/panel_map.cpp`, override with `--panel-map FILE`).
+  `data/hitmap_panel_xyz.dat` — `panel_row panel_col hits`
 - `data/summary.txt` — statistics
 - `data/plot/*.plt` — gnuplot scripts (`plot ... with boxes`, `... matrix with image`)
 - `data/plot/*.png` — PNG plots of the 3 plot types (ToT hist, amplitude hist,
@@ -92,6 +101,7 @@ src/
   event_decoder.*   payload -> hits per acquisition mode (timing / spectroscopy-timing)
   histogram.*       1D histogram + gnuplot .dat writer
   hitmap.*          hits-per-pixel map + gnuplot matrix/xyz writers
+  panel_map.*       2x2 panel reconstruction (4 links x 8x8 SiPM -> 16x16) + Hamamatsu pixel map
   gnuplot_out.*     .plt scripts + optional gnuplot run
   png_plot.*        self-contained PNG renderer (histograms + heat map)
   analyzer.*        orchestration: read -> decode -> accumulate -> write outputs

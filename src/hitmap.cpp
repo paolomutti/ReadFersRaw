@@ -34,10 +34,10 @@ bool HitMap::writeMatrixDat(const std::string& path) const {
     return true;
 }
 
-bool HitMap::writeXyzDat(const std::string& path) const {
+bool HitMap::writeXyzDat(const std::string& path, const std::string& header) const {
     FILE* f = fopen(path.c_str(), "w");
     if (!f) return false;
-    fprintf(f, "# link channel hits\n");
+    fprintf(f, "%s\n", header.c_str());
     for (int l = 0; l < nlinks_; l++)
         for (int c = 0; c < nch_; c++)
             fprintf(f, "%d %d %llu\n", l, c, (unsigned long long)get(l, c));

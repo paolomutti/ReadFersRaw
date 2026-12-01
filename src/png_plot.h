@@ -32,6 +32,8 @@ bool renderHistPng(const Hist1D& h, const std::string& title,
                    const std::string& xlabel, const std::string& path);
 
 bool renderMapPng(const HitMap& map, bool logScale, const std::string& title,
-                  const std::string& path);
+                  const std::string& path,
+                  const std::string& xlabel = "CHANNEL",
+                  const std::string& ylabel = "LINK");
 
 } // namespace png

@@ -2,8 +2,10 @@
 #include "event_decoder.h"
 #include "fers_format.h"
 #include "gnuplot_out.h"
+#include "panel_map.h"
 #include "png_plot.h"
 #include <algorithm>
+#include <array>
 #include <cinttypes>
 #include <cstdio>
 #include <cstring>
@@ -162,6 +164,35 @@ void Analyzer::writeOutputs() {
         bool lg = opt_.mapLog;
         std::string pp = opt_.plotdir + "/" + mapName + ".png";
         builtinJobs.push_back([m, lg, pp]() { png::renderMapPng(*m, lg, "Hits per pixel (link x channel)", pp); });
+    }
+
+    // 2x2 panel of 8x8 SiPM matrices (link i = matrix i, Hamamatsu pixel map)
+    if (opt_.panel) {
+        std::array<int32_t, 64> pmap = HAMAMATSU_PANEL_MAP;
+        std::string merr;
+        if (!opt_.panelMapFile.empty() && !loadPanelMapFile(opt_.panelMapFile, pmap, merr))
+            fprintf(stderr, "warning: %s; using the built-in Hamamatsu panel map\n", merr.c_str());
+        std::string perr;
+        HitMap panel = buildPanelMap(map_, pmap, perr);
+        if (!perr.empty()) {
+            fprintf(stderr, "warning: panel hit map not built: %s\n", perr.c_str());
+        } else {
+            std::string panelName = pre + "hitmap_panel";
+            std::string ptitle =
+                "Hits per panel pixel (2x2 of 8x8 SiPM: matrix 0=TL, 1=TR, 2=BL, 3=BR)";
+            if (gp::writeMap(opt_.outdir, opt_.plotdir, panelName, panel, ptitle,
+                             panelName + ".png", "panel column", "panel row (0 = top)",
+                             "# panel_row panel_col hits")) {
+                printf("wrote %s/%s.dat (+ _xyz.dat, + .plt)\n",
+                       opt_.outdir.c_str(), panelName.c_str());
+                pltPaths.push_back(opt_.plotdir + "/" + panelName + ".plt");
+                bool lg = opt_.mapLog;
+                std::string pp = opt_.plotdir + "/" + panelName + ".png";
+                builtinJobs.push_back([panel, lg, ptitle, pp]() {
+                    png::renderMapPng(panel, lg, ptitle, pp, "PANEL COLUMN", "PANEL ROW");
+                });
+            }
+        }
     }
 
     // 2) produce the PNGs in plotdir

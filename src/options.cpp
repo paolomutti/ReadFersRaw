@@ -20,6 +20,13 @@ void printUsage(const char* prog) {
 "  --nlinks N           links (rows) of the hit map (default 8)\n"
 "  --nch N              channels per board of the hit map (default 64)\n"
 "  --map-log            log scale for the hit map PNG\n"
+"  --panel              also write the 2x2 panel hit map (16x16) built from the\n"
+"                       4 links (link i = 8x8 SiPM matrix i; matrix 0=top-left,\n"
+"                       1=top-right, 2=bottom-left, 3=bottom-right) using the\n"
+"                       built-in Hamamatsu pixel map (default on)\n"
+"  --no-panel           do not write the panel hit map\n"
+"  --panel-map FILE     custom pixel map: 64 integers, entry ch = pixel index\n"
+"                       (row-major 0..63 in one 8x8 matrix) of channel ch\n"
 "  --out DIR            output data directory (default data)\n"
 "  --plot-dir DIR       plot directory for .plt and .png (default data/plot)\n"
 "  --prefix STR         prefix for output file names\n"
@@ -95,6 +102,9 @@ bool parseOptions(int argc, char** argv, Options& o) {
         else if (!strcmp(a, "--nlinks")) { if (!needVal(argc, argv, i, v)) return false; o.nlinks = atoi(v); }
         else if (!strcmp(a, "--nch")) { if (!needVal(argc, argv, i, v)) return false; o.nch = atoi(v); }
         else if (!strcmp(a, "--map-log")) { o.mapLog = true; }
+        else if (!strcmp(a, "--panel")) { o.panel = true; }
+        else if (!strcmp(a, "--no-panel")) { o.panel = false; }
+        else if (!strcmp(a, "--panel-map")) { if (!needVal(argc, argv, i, v)) return false; o.panelMapFile = v; }
         else if (!strcmp(a, "--out")) { if (!needVal(argc, argv, i, v)) return false; o.outdir = v; }
         else if (!strcmp(a, "--plot-dir")) { if (!needVal(argc, argv, i, v)) return false; o.plotdir = v; }
         else if (!strcmp(a, "--prefix")) { if (!needVal(argc, argv, i, v)) return false; o.prefix = v; }

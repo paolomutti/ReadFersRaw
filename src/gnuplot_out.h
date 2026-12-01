@@ -16,9 +16,13 @@ bool writeHist(const std::string& outdir, const std::string& plotdir,
                const std::string& pngName);
 
 // Hit map: <outdir>/<name>.dat (matrix) + <outdir>/<name>_xyz.dat + plt
+// Row 0 of the matrix is plotted at the top (yrange is reversed).
 bool writeMap(const std::string& outdir, const std::string& plotdir,
               const std::string& name, const HitMap& map,
-              const std::string& title, const std::string& pngName);
+              const std::string& title, const std::string& pngName,
+              const std::string& xlabel = "channel",
+              const std::string& ylabel = "link (optical link / board)",
+              const std::string& xyzHeader = "# link channel hits");
 
 // Run gnuplot on the given .plt scripts (if gnuplot is installed).
 // Returns the number of scripts executed successfully.

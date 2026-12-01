@@ -311,7 +311,8 @@ bool renderHistPng(const Hist1D& h, const std::string& title,
 // Hit map renderer (heat map, rows = links, cols = channels)
 // ---------------------------------------------------------------------------
 bool renderMapPng(const HitMap& map, bool logScale, const std::string& title,
-                  const std::string& path) {
+                  const std::string& path, const std::string& xlabel,
+                  const std::string& ylabel) {
     const int L = 70, R = 30, T = 60, B = 70;
     const int cs = 16;  // cell size px
     int W = L + map.nch() * cs + R;
@@ -352,9 +353,9 @@ bool renderMapPng(const HitMap& map, bool logScale, const std::string& title,
         snprintf(buf, sizeof buf, "%d", l);
         img.text(L - 6 * sc, T + l * cs + cs / 2 - 5, buf, sc);
     }
-    img.text(L + map.nch() * cs / 2 - img.textWidth("CHANNEL", sc) / 2,
-             H - 26, "CHANNEL", sc);
-    img.text(6, T - 20, "LINK", sc);
+    img.text(L + map.nch() * cs / 2 - img.textWidth(xlabel, sc) / 2,
+             H - 26, xlabel, sc);
+    img.text(6, T - 20, ylabel, sc);
     snprintf(buf, sizeof buf, "MAX=%llu%s", (unsigned long long)mx, logScale ? " LOG" : "");
     img.text(W - L - img.textWidth(buf, sc) - 4, T - 20, buf, sc);
     img.text(L + map.nch() * cs / 2 - img.textWidth(title, 3) / 2, 18, title, 3);

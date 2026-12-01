@@ -40,10 +40,12 @@ bool writeHist(const std::string& outdir, const std::string& plotdir,
 
 bool writeMap(const std::string& outdir, const std::string& plotdir,
               const std::string& name, const HitMap& map,
-              const std::string& title, const std::string& pngName) {
+              const std::string& title, const std::string& pngName,
+              const std::string& xlabel, const std::string& ylabel,
+              const std::string& xyzHeader) {
     std::string dat = outdir + "/" + name + ".dat";
     if (!map.writeMatrixDat(dat)) return false;
-    map.writeXyzDat(outdir + "/" + name + "_xyz.dat");
+    map.writeXyzDat(outdir + "/" + name + "_xyz.dat", xyzHeader);
 
     std::string plt = plotdir + "/" + name + ".plt";
     std::string png = plotdir + "/" + pngName;
@@ -51,8 +53,8 @@ bool writeMap(const std::string& outdir, const std::string& plotdir,
     s += "set terminal pngcairo size 1000,450 enhanced font 'sans,12'\n";
     s += "set output '" + png + "'\n";
     s += "set title '" + title + "'\n";
-    s += "set xlabel 'channel'\n";
-    s += "set ylabel 'link (optical link / board)'\n";
+    s += "set xlabel '" + xlabel + "'\n";
+    s += "set ylabel '" + ylabel + "'\n";
     s += "set cblabel 'hits'\n";
     s += "set palette defined (0 'white', 0.4 'gold', 0.75 'red', 1 'black')\n";
     s += "set xrange [0:" + std::to_string(map.nch()) + "]\n";
