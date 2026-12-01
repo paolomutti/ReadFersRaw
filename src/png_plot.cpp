@@ -1,4 +1,5 @@
 #include "png_plot.h"
+#include "palette.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -312,7 +313,7 @@ bool renderHistPng(const Hist1D& h, const std::string& title,
 // ---------------------------------------------------------------------------
 bool renderMapPng(const HitMap& map, bool logScale, const std::string& title,
                   const std::string& path, const std::string& xlabel,
-                  const std::string& ylabel) {
+                  const std::string& ylabel, bool yZeroAtBottom) {
     const int L = 70, R = 30, T = 60, B = 70;
     // adaptive cell size so the cells stay square and the map fits nicely
     int cs = 640 / std::max(map.nch(), map.nlinks());
@@ -326,6 +327,7 @@ bool renderMapPng(const HitMap& map, bool logScale, const std::string& title,
     double logMax = (mx > 1) ? std::log((double)mx + 1.0) : 1.0;
 
     for (int l = 0; l < map.nlinks(); l++) {
+        int sr = yZeroAtBottom ? map.nlinks() - 1 - l : l;  // screen row
         for (int c = 0; c < map.nch(); c++) {
             uint64_t v = map.get(l, c);
             double t = 0;
@@ -334,13 +336,8 @@ bool renderMapPng(const HitMap& map, bool logScale, const std::string& title,
                 else t = (double)v / (double)mx;
             }
             t = std::min(1.0, std::max(0.0, t));
-            uint8_t r, g, b;
-            if (t < 0.5) {          // white -> red
-                r = 255; g = (uint8_t)(255 * (1 - 2 * t)); b = (uint8_t)(255 * (1 - 2 * t));
-            } else {                // red -> black
-                r = (uint8_t)(255 * (2 - 2 * t)); g = 0; b = 0;
-            }
-            img.fillRect(L + c * cs, T + l * cs, cs - 1, cs - 1, r, g, b);
+            Rgb col = janusPaletteColor(t);  // same colormap as the Janus reference image
+            img.fillRect(L + c * cs, T + sr * cs, cs - 1, cs - 1, col.r, col.g, col.b);
         }
     }
     img.rect(L, T, map.nch() * cs, map.nlinks() * cs, 0, 0, 0);
@@ -353,8 +350,9 @@ bool renderMapPng(const HitMap& map, bool logScale, const std::string& title,
         img.text(L + c * cs - img.textWidth(buf, sc) / 2, T + map.nlinks() * cs + 8, buf, sc);
     }
     for (int l = 0; l < map.nlinks(); l++) {
+        int sr = yZeroAtBottom ? map.nlinks() - 1 - l : l;
         snprintf(buf, sizeof buf, "%d", l);
-        img.text(L - 6 * sc, T + l * cs + cs / 2 - 5, buf, sc);
+        img.text(L - 6 * sc, T + sr * cs + cs / 2 - 5, buf, sc);
     }
     img.text(L + map.nch() * cs / 2 - img.textWidth(xlabel, sc) / 2,
              H - 26, xlabel, sc);

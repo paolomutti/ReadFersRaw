@@ -22,7 +22,8 @@ bool writeMap(const std::string& outdir, const std::string& plotdir,
               const std::string& title, const std::string& pngName,
               const std::string& xlabel = "channel",
               const std::string& ylabel = "link (optical link / board)",
-              const std::string& xyzHeader = "# link channel hits");
+              const std::string& xyzHeader = "# link channel hits",
+              bool yZeroAtBottom = false);
 
 // Run gnuplot on the given .plt scripts (if gnuplot is installed).
 // Returns the number of scripts executed successfully.

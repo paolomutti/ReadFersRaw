@@ -51,12 +51,12 @@ test: all testdata
 	@c=$$(awk 'NR==2{print $$6}' data/hitmap.dat); \
 	  echo "hitmap link0 ch5 = $$c (expect > 0)"; \
 	  awk -v c=$$c 'BEGIN{exit !(c>0)}' || { echo "FAIL: hitmap cell"; exit 1; }
-	@c=$$(awk 'NR==5{print $$5}' data/hitmap_panel.dat); \
-	  echo "panel (row 3, col 4) [link0 ch5 -> map pixel 36, bottom-up row] = $$c (expect > 0)"; \
-	  awk -v c=$$c 'BEGIN{exit !(c>0)}' || { echo "FAIL: panel cell (3,4)"; exit 1; }
-	@c=$$(awk 'NR==5{print $$14}' data/hitmap_panel.dat); \
-	  echo "panel (row 3, col 13) [link1 ch3 -> map pixel 37] = $$c (expect > 0)"; \
-	  awk -v c=$$c 'BEGIN{exit !(c>0)}' || { echo "FAIL: panel cell (3,13)"; exit 1; }
+	@c=$$(awk 'NR==14{print $$5}' data/hitmap_panel.dat); \
+	  echo "panel (y=12, x=4) [link0 ch5 -> map pixel 36] = $$c (expect > 0)"; \
+	  awk -v c=$$c 'BEGIN{exit !(c>0)}' || { echo "FAIL: panel cell (y=12,x=4)"; exit 1; }
+	@c=$$(awk 'NR==14{print $$14}' data/hitmap_panel.dat); \
+	  echo "panel (y=12, x=13) [link1 ch3 -> map pixel 37] = $$c (expect > 0)"; \
+	  awk -v c=$$c 'BEGIN{exit !(c>0)}' || { echo "FAIL: panel cell (y=12,x=13)"; exit 1; }
 	@n=$$(wc -l < data/hitmap_panel.dat); \
 	  echo "panel dat lines = $$n (expect 17 = 1 comment + 16 rows)"; \
 	  awk -v n=$$n 'BEGIN{exit !(n==17)}' || { echo "FAIL: panel dat size"; exit 1; }

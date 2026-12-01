@@ -76,15 +76,17 @@ All data files are plain text, readable by gnuplot:
 - `data/hitmap.dat` — gnuplot `matrix` (rows = link, cols = channel);
   `data/hitmap_xyz.dat` — `link channel hits`
 - `data/hitmap_panel.dat` — **panel hit map**: the 2×2 arrangement of the four
-  8×8 SiPM matrices as a 16×16 gnuplot `matrix` (row 0 = top). Optical link *i*
-  is taken as matrix *i* (0 = top-left, 1 = top-right, 2 = bottom-left,
-  3 = bottom-right); inside a matrix, A5202 channel `ch` maps to pixel
-  `panelMap[ch]` with the built-in Hamamatsu map (`src/panel_map.cpp`,
-  override with `--panel-map FILE`). The map's pixel index is row-major with
-  **row 0 at the bottom** of the 8×8 matrix, i.e. panel row `r` (0 = top) uses
-  map row `7 - r%8` — this orientation was verified cell-by-cell against the
-  Janus raw image of the same run.
-  `data/hitmap_panel_xyz.dat` — `panel_row panel_col hits`
+  8×8 SiPM matrices as a 16×16 gnuplot `matrix` with standard image axes
+  (**y = 0 at the bottom**, like the Janus raw image; row index = y, column
+  = x). Optical link *i* is taken as matrix *i* (0 = top-left, 1 = top-right,
+  2 = bottom-left, 3 = bottom-right); inside a matrix, A5202 channel `ch`
+  maps to pixel `panelMap[ch]` with the built-in Hamamatsu map
+  (`src/panel_map.cpp`, override with `--panel-map FILE`); the map's pixel
+  index is row-major with row 0 at the bottom of the 8×8 matrix. This
+  orientation was verified cell-by-cell against the Janus raw image of the
+  same run (correlation 0.96, same peak cell). The map PNGs use the same
+  inferno-like colormap as the Janus image (`src/palette.cpp`).
+  `data/hitmap_panel_xyz.dat` — `panel_y panel_x hits`
 - `data/summary.txt` — statistics
 - `data/plot/*.plt` — gnuplot scripts (`plot ... with boxes`, `... matrix with image`)
 - `data/plot/*.png` — PNG plots of the 3 plot types (ToT hist, amplitude hist,
@@ -105,6 +107,7 @@ src/
   histogram.*       1D histogram + gnuplot .dat writer
   hitmap.*          hits-per-pixel map + gnuplot matrix/xyz writers
   panel_map.*       2x2 panel reconstruction (4 links x 8x8 SiPM -> 16x16) + Hamamatsu pixel map
+  palette.*         heat-map colormap sampled from the Janus reference image (gnuplot + built-in)
   gnuplot_out.*     .plt scripts + optional gnuplot run
   png_plot.*        self-contained PNG renderer (histograms + heat map)
   analyzer.*        orchestration: read -> decode -> accumulate -> write outputs

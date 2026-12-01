@@ -181,15 +181,15 @@ void Analyzer::writeOutputs() {
             std::string ptitle =
                 "Hits per panel pixel (2x2 of 8x8 SiPM: matrix 0=TL, 1=TR, 2=BL, 3=BR)";
             if (gp::writeMap(opt_.outdir, opt_.plotdir, panelName, panel, ptitle,
-                             panelName + ".png", "panel column", "panel row (0 = top)",
-                             "# panel_row panel_col hits")) {
+                             panelName + ".png", "panel column x", "panel row y (0 = bottom)",
+                             "# panel y x hits", true)) {
                 printf("wrote %s/%s.dat (+ _xyz.dat, + .plt)\n",
                        opt_.outdir.c_str(), panelName.c_str());
                 pltPaths.push_back(opt_.plotdir + "/" + panelName + ".plt");
                 bool lg = opt_.mapLog;
                 std::string pp = opt_.plotdir + "/" + panelName + ".png";
                 builtinJobs.push_back([panel, lg, ptitle, pp]() {
-                    png::renderMapPng(panel, lg, ptitle, pp, "PANEL COLUMN", "PANEL ROW");
+                    png::renderMapPng(panel, lg, ptitle, pp, "PANEL X", "PANEL Y", true);
                 });
             }
         }

@@ -6,8 +6,9 @@
 
 // 2x2 panel of 8x8 Hamamatsu SiPM matrices, one matrix per A5202 board
 // (optical link): matrix 0 = top-left, 1 = top-right, 2 = bottom-left,
-// 3 = bottom-right. The panel is 16x16 pixels; panel pixel (r, c) with
-// r, c in 0..15 (r = 0 is the top row, c = 0 the left column).
+// 3 = bottom-right. The panel is 16x16 pixels, stored with standard image
+// axes: row index r = y in 0..15 (0 at the BOTTOM), column c = x in 0..15
+// (0 at the left), so plots have y=0 at the bottom like the Janus image.
 constexpr int PANEL_MATRIX_DIM = 8;                                  // 8x8 SiPM per matrix
 constexpr int PANEL_MATRICES   = 2;                                  // 2x2 matrices
 constexpr int PANEL_DIM        = PANEL_MATRIX_DIM * PANEL_MATRICES;  // 16

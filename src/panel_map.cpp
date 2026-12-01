@@ -61,15 +61,19 @@ HitMap buildPanelMap(const HitMap& links, const std::array<int32_t, 64>& pmap,
         return HitMap(0, 0);
     }
 
-    HitMap panel(PANEL_DIM, PANEL_DIM);  // rows = panel rows (top to bottom)
-    for (int r = 0; r < PANEL_DIM; r++) {
-        for (int c = 0; c < PANEL_DIM; c++) {
-            int m = (r / PANEL_MATRIX_DIM) * PANEL_MATRICES + (c / PANEL_MATRIX_DIM);
+    // The panel is stored with row index r = y (0 at the BOTTOM, 0..15) and
+    // column c = x (0 at the left), i.e. standard image axes with y=0 at the
+    // bottom, like the Janus reference image. Matrix 0 (top-left) is then
+    // y in 8..15, x in 0..7.
+    HitMap panel(PANEL_DIM, PANEL_DIM);
+    for (int r = 0; r < PANEL_DIM; r++) {        // r = y, 0 at the bottom
+        for (int c = 0; c < PANEL_DIM; c++) {    // c = x, 0 at the left
+            int rtop = PANEL_DIM - 1 - r;        // row counted from the top
+            int m = (rtop / PANEL_MATRIX_DIM) * PANEL_MATRICES + (c / PANEL_MATRIX_DIM);
             // pixel index inside the 8x8 matrix: the Hamamatsu map numbers
-            // its rows bottom-up (row 0 = bottom of the matrix as displayed),
-            // so panel row r (0 = top) maps to map row 7 - r%8
-            int p = (PANEL_MATRIX_DIM - 1 - (r % PANEL_MATRIX_DIM)) * PANEL_MATRIX_DIM
-                  + (c % PANEL_MATRIX_DIM);
+            // its rows bottom-up (map row 0 = bottom of the matrix), which
+            // equals y % 8 here
+            int p = (r % PANEL_MATRIX_DIM) * PANEL_MATRIX_DIM + (c % PANEL_MATRIX_DIM);
             int ch = inv[p];
             if (ch < links.nch()) panel.add(r, c, links.get(m, ch));
         }

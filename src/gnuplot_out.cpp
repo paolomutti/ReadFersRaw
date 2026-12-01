@@ -1,4 +1,5 @@
 #include "gnuplot_out.h"
+#include "palette.h"
 #include <cstdio>
 #include <cstdlib>
 #include <dirent.h>
@@ -42,7 +43,7 @@ bool writeMap(const std::string& outdir, const std::string& plotdir,
               const std::string& name, const HitMap& map,
               const std::string& title, const std::string& pngName,
               const std::string& xlabel, const std::string& ylabel,
-              const std::string& xyzHeader) {
+              const std::string& xyzHeader, bool yZeroAtBottom) {
     std::string dat = outdir + "/" + name + ".dat";
     if (!map.writeMatrixDat(dat)) return false;
     map.writeXyzDat(outdir + "/" + name + "_xyz.dat", xyzHeader);
@@ -67,11 +68,31 @@ bool writeMap(const std::string& outdir, const std::string& plotdir,
     s += "set xlabel '" + xlabel + "'\n";
     s += "set ylabel '" + ylabel + "'\n";
     s += "set cblabel 'hits'\n";
-    s += "set palette defined (0 'white', 0.4 'gold', 0.75 'red', 1 'black')\n";
+    s += "set palette defined (" + janusPaletteGnuplot() + ")\n";  // same colormap as the Janus reference image
     snprintf(rbuf, sizeof rbuf, "[0.5:%.1f]", map.nch() + 0.5);
     s += "set xrange " + std::string(rbuf) + "\n";
-    snprintf(rbuf, sizeof rbuf, "[%.1f:0.5]", map.nlinks() + 0.5);  // row 0 at the top
-    s += "set yrange " + std::string(rbuf) + "\n";
+    if (yZeroAtBottom) {
+        // row 0 of the .dat is plotted at the bottom: normal y axis (0 at the
+        // bottom), 0-based tick labels on both axes (like the Janus image)
+        snprintf(rbuf, sizeof rbuf, "[0.5:%.1f]", map.nlinks() + 0.5);
+        s += "set yrange " + std::string(rbuf) + "\n";
+        std::string xt, yt;
+        for (int i = 1; i <= map.nch(); i++) {
+            char b[32];
+            snprintf(b, sizeof b, "'%d' %d%s", i - 1, i, i == map.nch() ? "" : ", ");
+            xt += b;
+        }
+        for (int i = 1; i <= map.nlinks(); i++) {
+            char b[32];
+            snprintf(b, sizeof b, "'%d' %d%s", i - 1, i, i == map.nlinks() ? "" : ", ");
+            yt += b;
+        }
+        s += "set xtics (" + xt + ")\n";
+        s += "set ytics (" + yt + ")\n";
+    } else {
+        snprintf(rbuf, sizeof rbuf, "[%.1f:0.5]", map.nlinks() + 0.5);  // row 0 at the top
+        s += "set yrange " + std::string(rbuf) + "\n";
+    }
     s += "plot '" + dat + "' matrix with image notitle\n";
     return writeFile(plt, s);
 }
