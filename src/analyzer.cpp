@@ -102,6 +102,7 @@ int Analyzer::run() {
                 int px, py;
                 if (panelXY(pmap_, h.link, h.ch, px, py)) {
                     RecHit r;
+                    r.link = h.link;
                     r.t_ns = (double)ev.tstamp * CLK_PERIOD_5202_NS
                            + (double)h.toa_lsb * TOA_LSB_NS;
                     r.x_mm = (px + 0.5) * opt_.pixelMm;
