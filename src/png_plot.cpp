@@ -314,7 +314,10 @@ bool renderMapPng(const HitMap& map, bool logScale, const std::string& title,
                   const std::string& path, const std::string& xlabel,
                   const std::string& ylabel) {
     const int L = 70, R = 30, T = 60, B = 70;
-    const int cs = 16;  // cell size px
+    // adaptive cell size so the cells stay square and the map fits nicely
+    int cs = 640 / std::max(map.nch(), map.nlinks());
+    if (cs < 8) cs = 8;
+    if (cs > 32) cs = 32;
     int W = L + map.nch() * cs + R;
     int H = T + map.nlinks() * cs + B;
     Image img(W, H);

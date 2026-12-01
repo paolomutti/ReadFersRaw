@@ -49,16 +49,29 @@ bool writeMap(const std::string& outdir, const std::string& plotdir,
 
     std::string plt = plotdir + "/" + name + ".plt";
     std::string png = plotdir + "/" + pngName;
+
+    // terminal size proportional to the map aspect ratio, so that every
+    // matrix cell (pixel) is rendered square in the PNG
+    int cw = 42;                                   // target px per cell
+    if (map.nch() * cw + 180 > 2200) cw = (2200 - 180) / map.nch();
+    if (cw < 8) cw = 8;
+    int W = 180 + map.nch() * cw;
+    int H = 170 + map.nlinks() * cw;
+    char rbuf[64];
+
     std::string s;
-    s += "set terminal pngcairo size 1000,450 enhanced font 'sans,12'\n";
+    s += "set terminal pngcairo size " + std::to_string(W) + "," + std::to_string(H) +
+         " enhanced font 'sans,12'\n";
     s += "set output '" + png + "'\n";
     s += "set title '" + title + "'\n";
     s += "set xlabel '" + xlabel + "'\n";
     s += "set ylabel '" + ylabel + "'\n";
     s += "set cblabel 'hits'\n";
     s += "set palette defined (0 'white', 0.4 'gold', 0.75 'red', 1 'black')\n";
-    s += "set xrange [0:" + std::to_string(map.nch()) + "]\n";
-    s += "set yrange [" + std::to_string(map.nlinks() - 1) + ":0]\n";
+    snprintf(rbuf, sizeof rbuf, "[0.5:%.1f]", map.nch() + 0.5);
+    s += "set xrange " + std::string(rbuf) + "\n";
+    snprintf(rbuf, sizeof rbuf, "[%.1f:0.5]", map.nlinks() + 0.5);  // row 0 at the top
+    s += "set yrange " + std::string(rbuf) + "\n";
     s += "plot '" + dat + "' matrix with image notitle\n";
     return writeFile(plt, s);
 }
