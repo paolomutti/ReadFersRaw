@@ -28,7 +28,7 @@ testdata: $(BIN)/make_test_data
 
 # end-to-end test on the synthetic files
 test: all testdata
-	./$(BIN)/rawread --input data/sample_timing.frd --mode timing --pixels 0:5,1:3 --out data --plot-dir data/plot
+	./$(BIN)/rawread --input data/sample_timing.frd --mode timing --pixels 0:5,1:3 --out data --plot-dir data/plot --live
 	./$(BIN)/rawread --input data/sample_spectro_timing.frd --mode spectroscopy-timing --pixels 0:5,1:3 --out data --plot-dir data/plot --prefix tspect_
 	@peak=$$(awk 'NR>1{if($$2>m){m=$$2;b=$$1}}END{print b}' data/tot_hist_pixel_5.dat); \
 	  echo "ToT peak (pixel 0:5) at bin center $$peak (expect ~200)"; \
@@ -70,7 +70,13 @@ test: all testdata
 	@c=$$(wc -l < data/clusters.dat); \
 	  echo "clusters.dat lines = $$c (expect > 1)"; \
 	  awk -v c=$$c 'BEGIN{exit !(c>1)}' || { echo "FAIL: clusters.dat"; exit 1; }
-	@for p in data/plot/tot_hist_pixel_5.png data/plot/tspect_amp_hist_pixel_5.png data/plot/hitmap.png data/plot/hitmap_panel.png data/plot/hitmap_panel_virt.png; do \
+	@n=$$(wc -l < data/live_hitmap_panel.dat); \
+	  echo "live panel lines = $$n (expect 17)"; \
+	  awk -v n=$$n 'BEGIN{exit !(n==17)}' || { echo "FAIL: live panel size"; exit 1; }
+	@s=$$(awk 'NR>1{for(i=1;i<=NF;i++)s+=$$i}END{print s+0}' data/live_hitmap_panel.dat); \
+	  echo "live panel total weight = $$s (expect > 0)"; \
+	  awk -v s=$$s 'BEGIN{exit !(s>0)}' || { echo "FAIL: live panel empty"; exit 1; }
+	@for p in data/plot/tot_hist_pixel_5.png data/plot/tspect_amp_hist_pixel_5.png data/plot/hitmap.png data/plot/hitmap_panel.png data/plot/hitmap_panel_virt.png data/plot/live_hitmap_panel.png; do \
 	  sig=$$(head -c 8 $$p | od -An -tx1 | tr -d ' \n'); \
 	  echo "$$p sig=$$sig"; \
 	  [ "$$sig" = "89504e470d0a1a0a" ] || { echo "FAIL: bad PNG $$p"; exit 1; }; \

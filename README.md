@@ -40,15 +40,24 @@ or `link:ch` pairs (`0:3,2:17`); histogram ranges/bins (`--tot-*`, `--amp-*`,
 of channel `ch` inside one 8x8 matrix). Reconstruction: `--reco` (default) /
 `--no-reco`, `--cluster-window NS` (default 100), `--min-cluster-size N`
 (default 3), `--pixel-mm` (default 3.0), `--virt-mm` (default 0.1).
+Live view: `--live` with `--live-interval S` (default 0.5) — while reading, every
+cluster's hit pixels are accumulated on the panel with intensity = ToT
+(timing) / amplitude (spectroscopy-timing) and the panel map PNG is
+re-rendered every interval (`data/live_hitmap_panel.dat/.plt`,
+`data/plot/live_hitmap_panel.png`). Useful to watch the panel while a run is
+being read (e.g. streaming a raw file through a FIFO).
 
 ## Reconstruction
 
 With `--reco` (on by default together with `--panel`), every decoded hit is
 placed on the panel (position of its SiPM pixel, center, in mm) and timed as
 `t = tstamp·8 ns + ToA·0.5 ns`. Hits are sorted by time and grouped into
-**clusters** of consecutive hits within `--cluster-window` ns — clustering is
-done **per optical link**, because the descriptor timestamp is a free-running
-per-board counter, not synchronized across links. For each
+**clusters** of consecutive hits within `--cluster-window` ns. The boards
+share the same 8 ns clock started together by the DT5215 (verified on Run30:
+every link's tstamp spans the same 20.001 s and events from different links
+interleave smoothly in global time order), so `tstamp + ToA` is one global
+time axis across all links. (Note: `trgid` is a *per-board* counter — do not
+group events by it.) For each
 cluster the **center of gravity** is computed with weight = **ToT** in timing
 mode, **ADC amplitude** (HG/LG per `--gain`) in spectroscopy-timing mode. Each
 cluster with at least `--min-cluster-size` hits (default 3) then generates a

@@ -8,10 +8,11 @@
 // position of its pixel (center, in mm) and its weight (ToT or ADC
 // amplitude, depending on the acquisition mode).
 struct RecHit {
-    int    link;      // optical link / board (tstamp is a per-board counter)
-    double t_ns;
-    double x_mm, y_mm;
-    double w;
+    int    link = 0;   // optical link / board
+    int    px = 0, py = 0;  // panel pixel (x = column, y = row, 0 at bottom)
+    double t_ns = 0;
+    double x_mm = 0, y_mm = 0;
+    double w = 0;
 };
 
 // A time cluster of hits with its center of gravity.
@@ -23,12 +24,12 @@ struct Cluster {
     size_t nhits = 0;
 };
 
-// Sort the hits by (link, time) and group them into clusters: within one
-// link, consecutive hits whose time gap is <= window_ns belong to the same
-// cluster. Clustering is done per link because the DT5215 descriptor
-// timestamp is a free-running counter of each board, not synchronized across
-// optical links. The COG of each cluster is computed with the hit weights
-// (ToT / amplitude).
+// Sort the hits by time and group them into clusters: consecutive hits
+// whose time gap is <= window_ns belong to the same cluster. The boards
+// share the same 8 ns clock (started together by the DT5215), so the
+// descriptor tstamp + ToA is a single global time axis across all links
+// (note: trgid is a per-board counter, do not group by it). The COG of
+// each cluster is computed with the hit weights (ToT / amplitude).
 std::vector<Cluster> clusterHits(std::vector<RecHit>& hits, double window_ns);
 
 // Oversampled virtual-pixel map: SiPM pixel pitch pixel_mm, virtual pixel

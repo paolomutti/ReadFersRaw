@@ -27,6 +27,8 @@ struct Options {
     bool   panel = true;                // also write the 2x2 panel hit map (16x16)
     std::string panelMapFile;           // optional custom pixel map file
     bool   reco = true;                 // reconstruction: clustering + COG + virtual pixels
+    bool   live = false;                // live hitmap_panel view (re-rendered periodically)
+    double liveIntervalS = 0.5;         // live view refresh interval, seconds
     double clusterWindowNs = 100.0;     // time window for hit clustering, ns
     int    minClusterSize = 3;          // min hits per cluster for the COG map
     double pixelMm = 3.0;               // SiPM pixel pitch, mm

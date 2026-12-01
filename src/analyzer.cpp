@@ -2,10 +2,12 @@
 #include "event_decoder.h"
 #include "fers_format.h"
 #include "gnuplot_out.h"
+#include "live_view.h"
 #include "panel_map.h"
 #include "png_plot.h"
 #include <algorithm>
 #include <array>
+#include <memory>
 
 // Cluster/COG weight of a hit: ToT in timing mode, ADC amplitude otherwise.
 static double hitWeight(const Hit& h, AcqMode mode, bool gainLg) {
@@ -86,6 +88,20 @@ int Analyzer::run() {
             fprintf(stderr, "warning: %s; using the built-in Hamamatsu panel map\n", merr.c_str());
     }
 
+    std::unique_ptr<StreamClusterer> streamCl;
+    std::unique_ptr<LiveView> live;
+    uint64_t liveClusters = 0;
+    if (opt_.live) {
+        if (opt_.panel) {
+            mkdirs(opt_.outdir);
+            mkdirs(opt_.plotdir);
+            streamCl.reset(new StreamClusterer(opt_.clusterWindowNs));
+            live.reset(new LiveView(opt_.liveIntervalS));
+        } else {
+            fprintf(stderr, "warning: --live requires the panel map (--panel); ignoring --live\n");
+        }
+    }
+
     RawFileReader reader;
     reader.readFiles(inputFiles_, [&](const RawEvent& ev) {
         if (dumped < opt_.dump) { dumpEvent(ev); dumped++; }
@@ -103,12 +119,27 @@ int Analyzer::run() {
                 if (panelXY(pmap_, h.link, h.ch, px, py)) {
                     RecHit r;
                     r.link = h.link;
+                    r.px = px;
+                    r.py = py;
                     r.t_ns = (double)ev.tstamp * CLK_PERIOD_5202_NS
                            + (double)h.toa_lsb * TOA_LSB_NS;
                     r.x_mm = (px + 0.5) * opt_.pixelMm;
                     r.y_mm = (py + 0.5) * opt_.pixelMm;
                     r.w = hitWeight(h, opt_.mode, opt_.gainLg);
                     recHits_.push_back(r);
+                    if (streamCl) {
+                        std::vector<RecHit> out;
+                        streamCl->add(r, out);
+                        if (!out.empty()) {
+                            live->addCluster(out);
+                            liveClusters++;
+                            if ((liveClusters & 0x3FF) == 0)
+                                live->maybeRender(opt_.outdir, opt_.plotdir,
+                                                  opt_.prefix + "live_hitmap_panel",
+                                                  opt_.pngBackend, opt_.mapLog,
+                                                  stats_.events, liveClusters);
+                        }
+                    }
                 }
             }
             if (h.ch >= opt_.nch) { badChannelHits_++; continue; }
@@ -120,6 +151,17 @@ int Analyzer::run() {
             if (h.has_energy) ampH_[idx].fill(opt_.gainLg ? h.energy_lg : h.energy_hg);
         }
     }, &stats_);
+
+    if (streamCl) {
+        std::vector<RecHit> out;
+        streamCl->flush(out);
+        if (!out.empty()) {
+            live->addCluster(out);
+            liveClusters++;
+        }
+        live->render(opt_.outdir, opt_.plotdir, opt_.prefix + "live_hitmap_panel",
+                     opt_.pngBackend, opt_.mapLog, stats_.events, liveClusters);
+    }
 
     if (opt_.panel && opt_.reco && !recHits_.empty()) {
         clusters_ = clusterHits(recHits_, opt_.clusterWindowNs);
