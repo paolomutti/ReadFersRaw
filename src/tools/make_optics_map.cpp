@@ -2,9 +2,10 @@
 // Ports the optics transport and the FERS A5202 model from
 // paolomutti/SiPMSimulation and extends the geometry to the 2x2 SiPM array:
 // 4 Hamamatsu 8x8 matrices (3.2 mm pitch, 3.0 mm active) with a gap between
-// matrices, one 24x24x4 mm scintillator per matrix. The matrix arrangement and
-// the within-matrix pixel map are the ones used by ReadFersRaw (link i =
-// matrix i, 0=TL 1=TR 2=BL 3=BR, HAMAMATSU_PANEL_MAP, panel y = 0 at bottom).
+// matrices, covered by ONE single GS20 scintillator piece spanning exactly
+// the full SiPM surface. The matrix arrangement and the within-matrix pixel
+// map are the ones used by ReadFersRaw (link i = matrix i, 0=TL 1=TR 2=BL
+// 3=BR, HAMAMATSU_PANEL_MAP, panel y = 0 at bottom).
 //
 // Output format (auto-detected by rawread --method mle --response):
 //   # optics map (full 2x2 panel): nx ny nz sx sy sz, then per cell
@@ -35,7 +36,6 @@ struct Args {
   double gap = 0.2;
   double pitch = 3.2;
   double active = 3.0;
-  double crystal = 24.0;
   double crystal_z = 4.0;
   double ph_per_capture = 5900.0;  // GS20: 4000 ph/MeV * 0.31 quench * 4.783 MeV
   double pde = 0.45;
@@ -49,7 +49,9 @@ void usage() {
           "                       [--ph-per-capture N] [--pde P]\n"
           "defaults: --out data/optics_map_full.dat --nx 96 --ny 96 --nz 8\n"
           "          --photons 1000 --seed 42 --gap 0.2 --pitch 3.2 --active 3.0\n"
-          "          --crystal 24 --crystal-z 4 --ph-per-capture 5900 --pde 0.45\n");
+          "          --crystal-z 4 --ph-per-capture 5900 --pde 0.45\n"
+          "the scintillator is a single piece covering the whole SiPM plane\n"
+          "(51.4 x 51.4 mm for the defaults); --crystal-z sets its thickness\n");
 }
 
 }  // namespace
@@ -70,7 +72,6 @@ int main(int argc, char** argv) {
     else if (!strcmp(argv[i], "--gap")) a.gap = atof(need("--gap"));
     else if (!strcmp(argv[i], "--pitch")) a.pitch = atof(need("--pitch"));
     else if (!strcmp(argv[i], "--active")) a.active = atof(need("--active"));
-    else if (!strcmp(argv[i], "--crystal")) a.crystal = atof(need("--crystal"));
     else if (!strcmp(argv[i], "--crystal-z")) a.crystal_z = atof(need("--crystal-z"));
     else if (!strcmp(argv[i], "--ph-per-capture")) a.ph_per_capture = atof(need("--ph-per-capture"));
     else if (!strcmp(argv[i], "--pde")) a.pde = atof(need("--pde"));
@@ -98,9 +99,12 @@ int main(int argc, char** argv) {
   SimOpticsParams op;
   Rng rng(a.seed);
 
+  // single scintillator piece covering exactly the SiPM plane surface
+  const CrystalBox box{0.0, 0.0, H, H, a.crystal_z};
+
   FILE* f = fopen(a.out.c_str(), "w");
   if (!f) { fprintf(stderr, "cannot write %s\n", a.out.c_str()); return 1; }
-  fprintf(f, "# optics map (full 2x2 panel): nx ny nz sx sy sz, then per cell: ce pix_prob[0..256]\n");
+  fprintf(f, "# optics map (full 2x2 panel, single scintillator): nx ny nz sx sy sz, then per cell: ce pix_prob[0..256]\n");
   fprintf(f, "# pix_prob[q] q=0..255: panel pixel q=py*16+px (y from bottom, matrix 0=TL 1=TR 2=BL 3=BR,\n");
   fprintf(f, "# HAMAMATSU_PANEL_MAP inside each 8x8 matrix); pix_prob[256]=lost. gap=%.3f mm, pitch=%.3f mm\n",
           a.gap, a.pitch);
@@ -119,49 +123,37 @@ int main(int argc, char** argv) {
       for (int ix = 0; ix < a.nx; ix++) {
         double cx = (ix + 0.5) * S / a.nx - H;
         std::array<long, 257> cnt{};
-        double ce = 0;
-        int cm = -1;
-        for (int m = 0; m < 4; m++)
-          if (std::fabs(cx - mcx[m]) <= a.crystal / 2 && std::fabs(cy - mcy[m]) <= a.crystal / 2)
-            cm = m;
-        if (cm >= 0) {
-          CrystalBox box{mcx[cm], mcy[cm], a.crystal / 2.0, a.crystal / 2.0, a.crystal_z};
-          long escaped = 0;
-          for (long ph = 0; ph < a.photons; ph++) {
-            double ex, ey;
-            if (!transport_one_photon(op, 1.55, box, rng, cx, cy, cz, ex, ey)) continue;
-            escaped++;
-            int q = 256;
-            for (int m = 0; m < 4; m++) {
-              if (ex < mx0[m] || ex >= mx0[m] + M || ey < my0[m] || ey >= my0[m] + M) continue;
-              double u = ex - mx0[m], v = ey - my0[m];
-              int i = (int)(u / a.pitch), j = (int)(v / a.pitch);
-              double lu = u - i * a.pitch, lv = v - j * a.pitch;
-              if (i < 0 || i >= 8 || j < 0 || j >= 8 || lu >= a.active || lv >= a.active) break;
-              int pix = j * 8 + i;
-              int ch = inv[pix];
-              int qx, qy;
-              if (panelXY(pmap, m, ch, qx, qy)) q = qy * PANEL_DIM + qx;
-              break;
-            }
-            cnt[q]++;
+        long escaped = 0;
+        for (long ph = 0; ph < a.photons; ph++) {
+          double ex, ey;
+          if (!transport_one_photon(op, 1.55, box, rng, cx, cy, cz, ex, ey)) continue;
+          escaped++;
+          int q = 256;
+          for (int m = 0; m < 4; m++) {
+            if (ex < mx0[m] || ex >= mx0[m] + M || ey < my0[m] || ey >= my0[m] + M) continue;
+            double u = ex - mx0[m], v = ey - my0[m];
+            int i = (int)(u / a.pitch), j = (int)(v / a.pitch);
+            double lu = u - i * a.pitch, lv = v - j * a.pitch;
+            if (i < 0 || i >= 8 || j < 0 || j >= 8 || lu >= a.active || lv >= a.active) break;
+            int pix = j * 8 + i;
+            int ch = inv[pix];
+            int qx, qy;
+            if (panelXY(pmap, m, ch, qx, qy)) q = qy * PANEL_DIM + qx;
+            break;
           }
-          ce = (double)escaped / a.photons;
-          double norm = escaped > 0 ? (double)escaped : 1.0;
-          fprintf(f, "%.6f", ce);
-          for (int k = 0; k <= 256; k++) fprintf(f, " %.8f", cnt[k] / norm);
-          fprintf(f, "\n");
-          ce_sum += ce;
-          ce_cells++;
-          if (cm == 2 && std::fabs(cx - mcx[2]) < S / a.nx && std::fabs(cy - mcy[2]) < S / a.ny &&
-              std::fabs(cz - a.crystal_z / 2) < a.crystal_z / a.nz) {
-            center_ce = ce;
-            for (int k = 0; k < 256; k++) center_maxprob = std::max(center_maxprob, cnt[k] / norm);
-          }
-        } else {
-          fprintf(f, "0");
-          for (int k = 0; k < 256; k++) fprintf(f, " 0");
-          fprintf(f, " 1\n");
+          cnt[q]++;
+        }
+        double ce = (double)escaped / a.photons;
+        double norm = escaped > 0 ? (double)escaped : 1.0;
+        fprintf(f, "%.6f", ce);
+        for (int k = 0; k <= 256; k++) fprintf(f, " %.8f", cnt[k] / norm);
+        fprintf(f, "\n");
+        ce_sum += ce;
+        ce_cells++;
+        if (std::fabs(cx - mcx[2]) < S / a.nx && std::fabs(cy - mcy[2]) < S / a.ny &&
+            std::fabs(cz - a.crystal_z / 2) < a.crystal_z / a.nz) {
+          center_ce = ce;
+          for (int k = 0; k < 256; k++) center_maxprob = std::max(center_maxprob, cnt[k] / norm);
         }
         if (++done % 4096 == 0)
           fprintf(stderr, "\r  cells %ld/%ld (%.0f%%)", done, total, 100.0 * done / total);

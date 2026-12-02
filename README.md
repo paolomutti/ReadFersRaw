@@ -126,7 +126,8 @@ transport and the FERS A5202 model (ADC/ToT) from
 `paolomutti/SiPMSimulation` (`src/sim_optics.*`, `src/sim_fers.*`,
 `src/sim_rng.*`) and extends the geometry to the 2x2 SiPM array: four
 Hamamatsu 8x8 matrices (3.2 mm pitch, 3.0 mm active) with a 0.2 mm gap
-between matrices, one 24x24x4 mm scintillator per matrix, same matrix
+between matrices, covered by a single GS20 scintillator piece spanning
+exactly the full SiPM surface (51.4 x 51.4 x 4 mm by default); same matrix
 arrangement and pixel map as ReadFersRaw. It writes a full-panel optics map
 (format 4 above) plus a FERS expectation summary (peak-pixel phe -> ADC
 counts, ToT LSB for one capture):
