@@ -117,7 +117,7 @@ bool writeProj(const std::string& outdir, const std::string& plotdir,
     std::string t = title;
     if (fit && fit->ok) {
         char b[160];
-        snprintf(b, sizeof b, "  |  Gaussian fit: sigma=%.3f mm, FWHM=%.3f mm, mu=%.3f mm",
+        snprintf(b, sizeof b, "  |  Gaussian fit: sigma=%.3f px, FWHM=%.1f px, mu=%.2f px",
                  fit->sigma, fit->fwhm(), fit->mu);
         t += b;
     }

@@ -354,16 +354,18 @@ void Analyzer::writeOutputs() {
             });
         }
 
-        // x/y projections of the virtual map, each fitted with a Gaussian
-        // (outputs sigma and FWHM)
-        Hist1D projs[2] = {projectX(virtMap_, opt_.virtMm), projectY(virtMap_, opt_.virtMm)};
+        // x/y projections of the virtual map in virtual-pixel units, each
+        // fitted with a Gaussian (outputs sigma and FWHM, in px and mm)
+        Hist1D projs[2] = {projectX(virtMap_, 1.0), projectY(virtMap_, 1.0)};
         GaussFit fits[2] = {fitGaussian(projs[0]), fitGaussian(projs[1])};
         for (int axis = 0; axis < 2; axis++) {
             const char* ax = axis == 0 ? "x" : "y";
             std::string pn = pre + "hitmap_panel_virt_proj_" + ax;
             char ptitle[256];
-            snprintf(ptitle, sizeof ptitle, "Virtual hit map %s projection (1 hit/cluster)", ax);
-            std::string xl = std::string(ax) + " [mm]";
+            snprintf(ptitle, sizeof ptitle,
+                     "Virtual hit map %s projection (1 hit/cluster, 1 px = %.1f mm)",
+                     ax, opt_.virtMm);
+            std::string xl = std::string("virtual pixel ") + ax;
             if (gp::writeProj(opt_.outdir, opt_.plotdir, pn, projs[axis], ptitle, xl,
                               pn + ".png", &fits[axis])) {
                 printf("wrote %s/%s.dat (+ _fit.dat, + .plt)\n",
@@ -375,12 +377,13 @@ void Analyzer::writeOutputs() {
                     png::renderHistPng(h, t, xl, pp);
                 });
             }
-            char line[320];
+            char line[384];
             if (fits[axis].ok)
                 snprintf(line, sizeof line,
-                         "virt proj %s: gaussian fit amp=%.1f mu=%.3f mm sigma=%.3f mm "
-                         "FWHM=%.3f mm bg=%.1f chi2/dof=%.2f/%d",
+                         "virt proj %s: gaussian fit amp=%.1f mu=%.2f px sigma=%.3f px "
+                         "(%.3f mm) FWHM=%.3f mm (%.1f px) bg=%.1f chi2/dof=%.2f/%d",
                          ax, fits[axis].amp, fits[axis].mu, fits[axis].sigma,
+                         fits[axis].sigma * opt_.virtMm, fits[axis].fwhm() * opt_.virtMm,
                          fits[axis].fwhm(), fits[axis].bg, fits[axis].chi2, fits[axis].ndof);
             else
                 snprintf(line, sizeof line, "virt proj %s: gaussian fit failed (empty projection?)", ax);

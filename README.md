@@ -169,13 +169,15 @@ All data files are plain text, readable by gnuplot:
   (nhits ≥ `--min-cluster-size`) at its center of gravity, same axes/colormap
   conventions as `hitmap_panel`
 - `data/hitmap_panel_virt_proj_x.dat` / `proj_y.dat` — x and y projections of
-  the virtual map (`bin_center counts`, bin width = `--virtual-mm`);
+  the virtual map (`pixel counts`, one bin per virtual pixel, so 480 bins;
+  1 px = `--virtual-mm`);
   `..._proj_x_fit.dat` / `..._proj_y_fit.dat` — sampled Gaussian fit curve;
   `.plt` / `data/plot/..._proj_x.png` plot data + fit. Each projection is
   fitted with `A*exp(-(x-mu)^2/(2*sigma^2)) + B` (Levenberg-Marquardt,
-  Poisson weights; refit with B=0 if the free background goes negative) and
-  the result — **sigma and FWHM = 2.355*sigma**, plus mu, amplitude,
-  background, chi2/dof — is printed to stdout and written to `summary.txt`
+  Poisson weights; refit with B=0 if the free background goes negative) in
+  pixel units; the result — mu, amplitude, background, chi2/dof, **sigma in
+  px and mm** and **FWHM = 2.355*sigma in mm and px** — is printed to stdout
+  and written to `summary.txt`
 - `data/summary.txt` — statistics
 - `data/plot/*.plt` — gnuplot scripts (`plot ... with boxes`, `... matrix with image`)
 - `data/plot/*.png` — PNG plots of the 3 plot types (ToT hist, amplitude hist,
