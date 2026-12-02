@@ -29,16 +29,27 @@ bool ResponseMap::load(const std::string& path, const std::array<int32_t, 64>& p
         tok.size() == 2 + (size_t)tok[0] * (size_t)tok[1] * 256) {
         return load2D(tok, 2, (long)tok[0], (long)tok[1], pixel_mm * 16.0, err);
     }
-    // format 2: "nx ny nz sx sy sz" + nx*ny*nz cells of (ce + 65 probs)
+    // format 2: "nx ny nz sx sy sz" + nx*ny*nz cells of (ce + 65 probs),
+    // one 8x8 matrix face (pix_prob[0..64])
     if (tok.size() >= 6 && tok[0] == std::floor(tok[0]) && tok[1] == std::floor(tok[1]) &&
         tok[2] == std::floor(tok[2]) && tok[0] > 0 && tok[1] > 0 && tok[2] > 0 &&
         tok.size() == 6 + (size_t)tok[0] * (size_t)tok[1] * (size_t)tok[2] * 66) {
         return loadOptics(tok, 6, (long)tok[0], (long)tok[1], (long)tok[2],
                           tok[3], tok[4], pmap, matrix, err);
     }
-    err = "response file '" + path + "' matches neither format: expected "
-          "'NX NY' + NX*NY*256 values, or 'nx ny nz sx sy sz' + nx*ny*nz*(ce + "
-          "pix_prob[0..64]) cells (has " + std::to_string(tok.size()) + " values)";
+    // format 3: full 2x2 panel optics map "nx ny nz sx sy sz" +
+    // nx*ny*nz cells of (ce + pix_prob[0..256]), pix_prob[0..255] = panel pixel
+    if (tok.size() >= 6 && tok[0] == std::floor(tok[0]) && tok[1] == std::floor(tok[1]) &&
+        tok[2] == std::floor(tok[2]) && tok[0] > 0 && tok[1] > 0 && tok[2] > 0 &&
+        tok.size() == 6 + (size_t)tok[0] * (size_t)tok[1] * (size_t)tok[2] * 258) {
+        return loadOpticsFull(tok, 6, (long)tok[0], (long)tok[1], (long)tok[2],
+                              tok[3], tok[4], err);
+    }
+    err = "response file '" + path + "' matches no known format: expected "
+          "'NX NY' + NX*NY*256 values, or 'gaussian[:SIGMA]', or "
+          "'nx ny nz sx sy sz' + nx*ny*nz*(ce + pix_prob[0..64]) per-matrix cells, "
+          "or nx*ny*nz*(ce + pix_prob[0..256]) full-panel cells (has " +
+          std::to_string(tok.size()) + " values)";
     return false;
 }
 
@@ -91,19 +102,20 @@ bool ResponseMap::loadOptics(const std::vector<double>& tok, size_t off,
         for (long iy = 0; iy < ny; iy++) {
             for (long ix = 0; ix < nx; ix++) {
                 double ce = tok[p++];
-                double w = ce > 0 ? ce : 1.0;
-                for (int m = 0; m < 4; m++) {
-                    if (matrix >= 0 && m != matrix) continue;
-                    int IX = (m % 2) * (int)nx + (int)ix;
-                    int IY = (m < 2 ? (int)ny : 0) + (int)iy;
-                    long node = (long)IY * nx_ + IX;
-                    wsum[node] += w;
-                    for (int pix = 0; pix < 64; pix++) {
-                        double prob = tok[p + pix];  // pix_prob[0..63]
-                        int ch = inv[pix];
-                        int px, py;
-                        if (!panelXY(pmap, m, ch, px, py)) continue;
-                        acc[(size_t)node * 256 + py * 16 + px] += w * prob;
+                if (ce > 0) {
+                    for (int m = 0; m < 4; m++) {
+                        if (matrix >= 0 && m != matrix) continue;
+                        int IX = (m % 2) * (int)nx + (int)ix;
+                        int IY = (m < 2 ? (int)ny : 0) + (int)iy;
+                        long node = (long)IY * nx_ + IX;
+                        wsum[node] += ce;
+                        for (int pix = 0; pix < 64; pix++) {
+                            double prob = tok[p + pix];  // pix_prob[0..63]
+                            int ch = inv[pix];
+                            int px, py;
+                            if (!panelXY(pmap, m, ch, px, py)) continue;
+                            acc[(size_t)node * 256 + py * 16 + px] += ce * prob;
+                        }
                     }
                 }
                 p += 65;  // skip pix_prob[0..64]
@@ -141,6 +153,43 @@ bool ResponseMap::makeGaussian(int nx, int ny, double sigma_mm, double pixel_mm)
                         (float)std::exp(-d2 / (2 * sigma_mm * sigma_mm));
                 }
             }
+        }
+    }
+    return true;
+}
+
+bool ResponseMap::loadOpticsFull(const std::vector<double>& tok, size_t off,
+                                 long nx, long ny, long nz, double sx, double sy,
+                                 std::string& err) {
+    (void)err;
+    nx_ = (int)nx;
+    ny_ = (int)ny;
+    ox_ = oy_ = 0;
+    dx_ = sx / nx_;  // lattice covers the full panel [0,sx] x [0,sy]
+    dy_ = sy / ny_;
+    std::vector<double> acc((size_t)nx_ * ny_ * 256, 0.0);
+    std::vector<double> wsum((size_t)nx_ * ny_, 0.0);
+    size_t p = off;
+    for (long iz = 0; iz < nz; iz++) {
+        for (long iy = 0; iy < ny; iy++) {
+            for (long ix = 0; ix < nx; ix++) {
+                double ce = tok[p++];
+                if (ce > 0) {
+                    long node = iy * nx_ + ix;
+                    wsum[node] += ce;
+                    for (int q = 0; q < 256; q++)  // pix_prob[0..255] = panel pixel
+                        acc[(size_t)node * 256 + q] += ce * tok[p + q];
+                }
+                p += 257;  // skip pix_prob[0..256] (pix_prob[256] = lost, ignored)
+            }
+        }
+    }
+    r_.assign((size_t)nx_ * ny_ * 256, 0.0f);
+    for (size_t n = 0; n < (size_t)nx_ * ny_; n++) {
+        double ws = wsum[n];
+        for (int q = 0; q < 256; q++) {
+            double v = ws > 0 ? acc[n * 256 + q] / ws : 0.0;
+            r_[n * 256 + q] = (float)(v < 0 ? 0 : v);
         }
     }
     return true;

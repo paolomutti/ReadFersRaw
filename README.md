@@ -99,6 +99,15 @@ formats are auto-detected:
 3. **Built-in Gaussian PSF**: `--response gaussian[:SIGMA_MM]` needs no file;
    it synthesizes `R[node][pixel] = exp(-d^2/(2*sigma^2))` on a 96x96 node
    grid over the full panel (default sigma = `--pixel-mm`/2 = 1.5 mm).
+4. **Full 2x2-panel optics map** (from `make opticsmap`): header
+   `nx ny nz sx sy sz` with `sx sy` = full SiPM plane (e.g. 51.4 mm for 2x2
+   matrices at 3.2 mm pitch + 0.2 mm gap), then per cell (ix fastest) the
+   258 values `ce pix_prob[0..256]`, where `pix_prob[q]`, q = 0..255, is
+   already the panel pixel `q = py*16+px` (y from bottom, matrix 0=TL 1=TR
+   2=BL 3=BR, Hamamatsu map inside each 8x8) and `pix_prob[256]` is the
+   lost bin. The lattice covers the whole panel; run rawread with
+   `--pixel-mm sx/16` (e.g. 3.2125) so the panel frame matches the map —
+   the tool prints this hint.
 
 For each cluster the ML position maximizes `logL(x,y) = Σ_i w_i · log R_i(x,y)`
 (w_i = ToT/amplitude weight of pixel i in the cluster), by grid search over
@@ -109,6 +118,22 @@ positions. If no response node has any sensitivity to a cluster's pixels
 to the center of gravity (`mle_x = -1` in `clusters.dat`). Assumptions to
 check against your simulation: response pixel
 index = physical pixel 0..63, cell x → right, cell y → up from the bottom.
+
+### Generating a full-panel optics map
+
+`make opticsmap` builds `bin/make_optics_map`, which ports the optics photon
+transport and the FERS A5202 model (ADC/ToT) from
+`paolomutti/SiPMSimulation` (`src/sim_optics.*`, `src/sim_fers.*`,
+`src/sim_rng.*`) and extends the geometry to the 2x2 SiPM array: four
+Hamamatsu 8x8 matrices (3.2 mm pitch, 3.0 mm active) with a 0.2 mm gap
+between matrices, one 24x24x4 mm scintillator per matrix, same matrix
+arrangement and pixel map as ReadFersRaw. It writes a full-panel optics map
+(format 4 above) plus a FERS expectation summary (peak-pixel phe -> ADC
+counts, ToT LSB for one capture):
+
+    ./bin/make_optics_map --out data/optics_map_full.dat --nx 96 --ny 96 --nz 8 --photons 1000
+    ./bin/rawread --input run.frd --mode timing --panel --reco --method mle \
+        --response data/optics_map_full.dat --pixel-mm 3.2125
 
 `--matrix N` (0…3, default −1 = all) extracts a single SiPM matrix (optical
 link N) **before clustering**: `clusters.dat`, `hitmap_panel_virt` and the

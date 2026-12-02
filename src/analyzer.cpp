@@ -8,6 +8,7 @@
 #include "projection.h"
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <memory>
 
 // Cluster/COG weight of a hit: ToT in timing mode, ADC amplitude otherwise.
@@ -121,6 +122,14 @@ int Analyzer::run() {
         printf("  response map: %dx%d nodes, step %.3f mm (%s%s)\n",
                resp_.nx(), resp_.ny(), resp_.nx() > 0 ? (PANEL_DIM * opt_.pixelMm) / resp_.nx() : 0.0,
                rdesc.c_str(), opt_.matrix >= 0 ? ", single matrix" : "");
+        {
+            double rsx = resp_.spanX(), rsy = resp_.spanY();
+            double pside = PANEL_DIM * opt_.pixelMm;
+            if (std::fabs(rsx - pside) > 1e-6 || std::fabs(rsy - pside) > 1e-6)
+                printf("  note: response lattice spans %.3f x %.3f mm but the panel is %.1f mm "
+                       "(16 x --pixel-mm %.3f); consider --pixel-mm %.4f\n",
+                       rsx, rsy, pside, opt_.pixelMm, rsx / PANEL_DIM);
+        }
     }
 
     std::unique_ptr<StreamClusterer> streamCl;

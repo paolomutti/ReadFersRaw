@@ -41,6 +41,8 @@ public:
 
     int nx() const { return nx_; }
     int ny() const { return ny_; }
+    double spanX() const { return nx_ * dx_; }  // lattice extent in mm
+    double spanY() const { return ny_ * dy_; }
 
     // ML position (panel mm) of a cluster given as (panel pixel, weight)
     // pairs. Global search over the response nodes + local bilinear
@@ -59,6 +61,11 @@ private:
                     long nx, long ny, long nz, double sx, double sy,
                     const std::array<int32_t, 64>& pmap, int matrix,
                     std::string& err);
+    // full-panel optics map: per cell "ce pix_prob[0..256]", pix_prob[q] is
+    // already the panel pixel q = py*16+px (no panel map, no quadrant logic)
+    bool loadOpticsFull(const std::vector<double>& tok, size_t off,
+                        long nx, long ny, long nz, double sx, double sy,
+                        std::string& err);
 
     int nx_ = 0, ny_ = 0;          // node lattice (panel frame)
     double ox_ = 0, oy_ = 0;       // lattice origin (mm, panel frame)

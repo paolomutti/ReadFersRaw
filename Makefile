@@ -22,12 +22,18 @@ src/%.o: src/%.cpp $(HDR)
 $(BIN)/make_test_data: src/tools/make_test_data.cpp | $(BIN)
 	$(CXX) $(CXXFLAGS) -o $@ $<
 
+# full-panel optics map generator (ports the SiPMSimulation optics + FERS model)
+$(BIN)/make_optics_map: src/tools/make_optics_map.cpp src/sim_optics.cpp src/sim_rng.cpp src/sim_fers.cpp src/panel_map.cpp src/hitmap.cpp | $(BIN)
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
+opticsmap: $(BIN)/make_optics_map
+
 # synthetic raw files in data/ (format reference + end-to-end test)
 testdata: $(BIN)/make_test_data
 	./$(BIN)/make_test_data
 
 # end-to-end test on the synthetic files
-test: all testdata
+test: all testdata $(BIN)/make_optics_map
 	./$(BIN)/rawread --input data/sample_timing.frd --mode timing --pixels 0:5,1:3 --out data --plot-dir data/plot --live
 	./$(BIN)/rawread --input data/sample_spectro_timing.frd --mode spectroscopy-timing --pixels 0:5,1:3 --out data --plot-dir data/plot --prefix tspect_
 	./$(BIN)/rawread --input data/sample_timing.frd --mode timing --pixels 0:5 --out data --plot-dir data/plot --prefix mle_ --method mle --response data/test_response.dat --min-cluster-size 1
@@ -124,6 +130,14 @@ test: all testdata
 	@awk 'NR>1 && ($$7<0 || $$7>48.0001 || $$8<0 || $$8>48.0001){bad++} END{exit !(bad==0)}' data/g_clusters.dat \
 	  || { echo "FAIL: gaussian mle position out of panel"; exit 1; }
 	@echo "gaussian mle positions in [0,48] mm: OK"
+	./$(BIN)/make_optics_map --out data/test_optics_full.dat --nx 8 --ny 8 --nz 2 --photons 300 --seed 7 2>/dev/null
+	./$(BIN)/rawread --input data/sample_timing.frd --mode timing --pixels 0:5 --out data --plot-dir data/plot --prefix mf_ --panel --reco --method mle --response data/test_optics_full.dat --min-cluster-size 1 2>&1 | grep "response map"
+	@awk 'NR>1 && ($$7<0 || $$7>51.5 || $$8<0 || $$8>51.5){bad++} END{exit !(bad==0)}' data/mf_clusters.dat \
+	  || { echo "FAIL: full-panel mle position outside [0,51.4] mm"; exit 1; }
+	@s=$$(awk 'NR>1{for(i=1;i<=NF;i++)s+=$$i}END{print s+0}' data/mf_hitmap_panel_virt.dat); \
+	  c=$$(wc -l < data/mf_clusters.dat); \
+	  awk -v s=$$s -v c=$$c 'BEGIN{exit !(s==c-1 && s>0)}' || { echo "FAIL: full-panel virt total"; exit 1; }
+	@echo "full-panel optics map (257 probs/cell) loads and mle positions within [0,51.4] mm: OK"
 	@for p in data/plot/tot_hist_pixel_5.png data/plot/tspect_amp_hist_pixel_5.png data/plot/hitmap.png data/plot/hitmap_panel.png data/plot/hitmap_panel_virt.png data/plot/live_hitmap_panel.png; do \
 	  sig=$$(head -c 8 $$p | od -An -tx1 | tr -d ' \n'); \
 	  echo "$$p sig=$$sig"; \
