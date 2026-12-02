@@ -122,6 +122,30 @@ bool ResponseMap::loadOptics(const std::vector<double>& tok, size_t off,
     return true;
 }
 
+bool ResponseMap::makeGaussian(int nx, int ny, double sigma_mm, double pixel_mm) {
+    if (nx < 2 || ny < 2 || sigma_mm <= 0 || pixel_mm <= 0) return false;
+    nx_ = nx;
+    ny_ = ny;
+    ox_ = oy_ = 0;
+    dx_ = (PANEL_DIM * pixel_mm) / nx_;
+    dy_ = (PANEL_DIM * pixel_mm) / ny_;
+    r_.assign((size_t)nx_ * ny_ * 256, 0.0f);
+    for (int iy = 0; iy < ny_; iy++) {
+        for (int ix = 0; ix < nx_; ix++) {
+            double x = ox_ + (ix + 0.5) * dx_, y = oy_ + (iy + 0.5) * dy_;
+            for (int py = 0; py < PANEL_DIM; py++) {
+                for (int px = 0; px < PANEL_DIM; px++) {
+                    double cx = (px + 0.5) * pixel_mm, cy = (py + 0.5) * pixel_mm;
+                    double d2 = (x - cx) * (x - cx) + (y - cy) * (y - cy);
+                    r_[((size_t)iy * nx_ + ix) * 256 + py * PANEL_DIM + px] =
+                        (float)std::exp(-d2 / (2 * sigma_mm * sigma_mm));
+                }
+            }
+        }
+    }
+    return true;
+}
+
 double ResponseMap::logLAt(double x_mm, double y_mm,
                            const std::vector<std::pair<int, double>>& pixW) const {
     const double eps = 1e-12;

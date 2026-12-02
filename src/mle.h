@@ -34,6 +34,11 @@ public:
     bool load(const std::string& path, const std::array<int32_t, 64>& pmap,
               int matrix, double pixel_mm, std::string& err);
 
+    // Built-in Gaussian point-spread response over the full panel
+    // (no file needed): nx x ny nodes over the 16*pixel_mm panel,
+    // R[node][py*16+px] = exp(-d^2 / (2*sigma_mm^2)) to the pixel center.
+    bool makeGaussian(int nx, int ny, double sigma_mm, double pixel_mm);
+
     int nx() const { return nx_; }
     int ny() const { return ny_; }
 

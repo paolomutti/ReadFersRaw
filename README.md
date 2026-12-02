@@ -96,6 +96,9 @@ formats are auto-detected:
    (`R = Σ_z ce·p / Σ_z ce`). The xy lattice (sx × sy mm) covers one matrix
    face and is placed at the quadrant of `--matrix N`, or replicated to all
    four quadrants without `--matrix`.
+3. **Built-in Gaussian PSF**: `--response gaussian[:SIGMA_MM]` needs no file;
+   it synthesizes `R[node][pixel] = exp(-d^2/(2*sigma^2))` on a 96x96 node
+   grid over the full panel (default sigma = `--pixel-mm`/2 = 1.5 mm).
 
 For each cluster the ML position maximizes `logL(x,y) = Σ_i w_i · log R_i(x,y)`
 (w_i = ToT/amplitude weight of pixel i in the cluster), by grid search over

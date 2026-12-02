@@ -93,15 +93,33 @@ int Analyzer::run() {
             fprintf(stderr, "error: --method mle requires --response FILE (simulated detector responses)\n");
             return 1;
         }
-        std::string rerr;
-        if (!resp_.load(opt_.responseFile, pmap_, opt_.matrix, opt_.pixelMm, rerr)) {
-            fprintf(stderr, "error: %s\n", rerr.c_str());
+        std::string rerr, rdesc = opt_.responseFile;
+        bool ok;
+        if (opt_.responseFile == "gaussian" || opt_.responseFile.rfind("gaussian:", 0) == 0) {
+            double sigma = opt_.pixelMm / 2.0;
+            if (opt_.responseFile.size() > 9) {
+                sigma = atof(opt_.responseFile.c_str() + 9);
+                if (!(sigma > 0)) {
+                    fprintf(stderr, "error: invalid sigma in --response %s\n",
+                            opt_.responseFile.c_str());
+                    return 1;
+                }
+            }
+            ok = resp_.makeGaussian(96, 96, sigma, opt_.pixelMm);
+            char b[64];
+            snprintf(b, sizeof b, "gaussian, sigma=%.3f mm", sigma);
+            rdesc = b;
+        } else {
+            ok = resp_.load(opt_.responseFile, pmap_, opt_.matrix, opt_.pixelMm, rerr);
+        }
+        if (!ok) {
+            fprintf(stderr, "error: %s\n", rerr.empty() ? "cannot build gaussian response" : rerr.c_str());
             return 1;
         }
         haveResp_ = true;
         printf("  response map: %dx%d nodes, step %.3f mm (%s%s)\n",
                resp_.nx(), resp_.ny(), resp_.nx() > 0 ? (PANEL_DIM * opt_.pixelMm) / resp_.nx() : 0.0,
-               opt_.responseFile.c_str(), opt_.matrix >= 0 ? ", single matrix" : "");
+               rdesc.c_str(), opt_.matrix >= 0 ? ", single matrix" : "");
     }
 
     std::unique_ptr<StreamClusterer> streamCl;
