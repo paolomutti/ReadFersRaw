@@ -81,17 +81,31 @@ map, correlation 0.92).
 
 ### MLE position reconstruction (`--method mle --response FILE`)
 
-`--response FILE` is a text file with the simulated detector responses:
-comment lines (`#`), an optional header `NX NY`, then `NX*NY*256` values
-`R[node][pixel]` (row-major; pixel = `py*16+px`, panel 16×16), where node
-`(ix,iy)` is the panel position `((ix+0.5)/NX, (iy+0.5)/NY)` of the panel
-extent (16 × `--pixel-mm`). For each cluster the ML position maximizes
-`logL(x,y) = Σ_i w_i · log R_i(x,y)` (w_i = ToT/amplitude weight of pixel i in
-the cluster), by grid search over the response nodes plus local bilinear
-refinement. `clusters.dat` then also has `mle_x_mm mle_y_mm` columns and the
-virtual-pixel map uses the MLE positions. If your simulated file has a
-different layout (e.g. one response image per pixel, or binary), send it and
-the loader will be adapted.
+`--response FILE` is a text file with the simulated detector responses; two
+formats are auto-detected:
+
+1. **2D panel grid**: comment lines (`#`), optional header `NX NY`, then
+   `NX*NY*256` values `R[node][pixel]` (row-major; pixel = `py*16+px`), node
+   `(ix,iy)` at panel position `((ix+0.5)/NX, (iy+0.5)/NY)` of the panel
+   extent (16 × `--pixel-mm`).
+2. **3D optics map** (e.g. `48 48 48 24 24 4`): header `nx ny nz sx sy sz`
+   (grid dims + total sizes in mm), then per cell (ix fastest, then iy, then
+   iz) the 66 values `ce pix_prob[0..64]`. `pix_prob[0..63]` is the physical
+   SiPM pixel of one 8×8 matrix (mapped to channels via the inverse panel
+   map; `pix_prob[64]` ignored). The z axis is collapsed with ce weighting
+   (`R = Σ_z ce·p / Σ_z ce`). The xy lattice (sx × sy mm) covers one matrix
+   face and is placed at the quadrant of `--matrix N`, or replicated to all
+   four quadrants without `--matrix`.
+
+For each cluster the ML position maximizes `logL(x,y) = Σ_i w_i · log R_i(x,y)`
+(w_i = ToT/amplitude weight of pixel i in the cluster), by grid search over
+the response nodes plus local bilinear refinement. `clusters.dat` then also
+has `mle_x_mm mle_y_mm` columns and the virtual-pixel map uses the MLE
+positions. If no response node has any sensitivity to a cluster's pixels
+(all-zero response, e.g. outside the simulated volume), the MLE falls back
+to the center of gravity (`mle_x = -1` in `clusters.dat`). Assumptions to
+check against your simulation: response pixel
+index = physical pixel 0..63, cell x → right, cell y → up from the bottom.
 
 `--matrix N` (0…3, default −1 = all) extracts a single SiPM matrix (optical
 link N) **before clustering**: `clusters.dat`, `hitmap_panel_virt` and the

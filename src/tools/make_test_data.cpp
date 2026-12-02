@@ -210,5 +210,46 @@ int main() {
         fclose(f);
         printf("wrote data/test_response.dat (%dx%d nodes)\n", N, N);
     }
+
+    // ------------- test optics map (3D) for --method mle -------------
+    // "nx ny nz sx sy sz" + per cell "ce pix_prob[0..64]": 4x4x4 cells over a
+    // 24x24x4 mm crystal; pix_prob peaked at the pixel nearest the cell
+    {
+        const int N = 4;
+        const double sx = 24.0, sy = 24.0, sz = 4.0;
+        const int pm[64] = {47,45,39,37,38,36,46,44,55,53,63,61,62,60,54,52,
+                         43,41,35,33,34,32,42,40,51,49,59,57,58,56,50,48,
+                         10, 8, 2, 0, 3, 1,11, 9,18,16,26,24,27,25,19,17,
+                         14,12, 6, 4, 7, 5,15,13,22,20,30,28,31,29,23,21};
+        int inv[64];
+        for (int ch = 0; ch < 64; ch++) inv[pm[ch]] = ch;
+        FILE* f = fopen("data/test_optics.dat", "w");
+        if (!f) { fprintf(stderr, "cannot write data/test_optics.dat\n"); return 1; }
+        fprintf(f, "# optics map: nx ny nz sx sy sz, then per cell: ce pix_prob[0..64]\n");
+        fprintf(f, "%d %d %d %.0f %.0f %.0f\n", N, N, N, sx, sy, sz);
+        const double sigma = 3.0;  // light-sharing kernel width (mm, 1 pixel)
+        for (int iz = 0; iz < N; iz++)
+            for (int iy = 0; iy < N; iy++)
+                for (int ix = 0; ix < N; ix++) {
+                    double x = (ix + 0.5) * sx / N, y = (iy + 0.5) * sy / N;
+                    // Gaussian light sharing over all 64 pixels of the matrix
+                    double prob[65] = {};
+                    double s = 0;
+                    for (int p = 0; p < 64; p++) {
+                        int ch = inv[p];
+                        int px = pm[ch] % 8, py = pm[ch] / 8;  // map row from bottom
+                        double cx = (px + 0.5) * 3.0, cy = (py + 0.5) * 3.0;
+                        double d2 = (x - cx) * (x - cx) + (y - cy) * (y - cy);
+                        prob[p] = exp(-d2 / (2 * sigma * sigma));
+                        s += prob[p];
+                    }
+                    fprintf(f, "1");
+                    for (int j = 0; j < 65; j++)
+                        fprintf(f, " %.6f", j < 64 ? prob[j] / s : 0.0);
+                    fprintf(f, "\n");
+                }
+        fclose(f);
+        printf("wrote data/test_optics.dat (%dx%dx%d cells)\n", N, N, N);
+    }
     return 0;
 }

@@ -81,8 +81,8 @@ int Analyzer::run() {
     for (size_t i = 0; i < opt_.pixels.size(); i++) sel[opt_.pixels[i]] = i;
     int dumped = 0;
 
-    if (opt_.panel) {
-        pmap_ = HAMAMATSU_PANEL_MAP;
+    pmap_ = HAMAMATSU_PANEL_MAP;
+    {
         std::string merr;
         if (!opt_.panelMapFile.empty() && !loadPanelMapFile(opt_.panelMapFile, pmap_, merr))
             fprintf(stderr, "warning: %s; using the built-in Hamamatsu panel map\n", merr.c_str());
@@ -94,13 +94,14 @@ int Analyzer::run() {
             return 1;
         }
         std::string rerr;
-        if (!resp_.load(opt_.responseFile, PANEL_DIM * opt_.pixelMm, rerr)) {
+        if (!resp_.load(opt_.responseFile, pmap_, opt_.matrix, opt_.pixelMm, rerr)) {
             fprintf(stderr, "error: %s\n", rerr.c_str());
             return 1;
         }
         haveResp_ = true;
-        printf("  response map: %dx%d nodes over %.1f mm panel (%s)\n",
-               resp_.nx(), resp_.ny(), PANEL_DIM * opt_.pixelMm, opt_.responseFile.c_str());
+        printf("  response map: %dx%d nodes, step %.3f mm (%s%s)\n",
+               resp_.nx(), resp_.ny(), resp_.nx() > 0 ? (PANEL_DIM * opt_.pixelMm) / resp_.nx() : 0.0,
+               opt_.responseFile.c_str(), opt_.matrix >= 0 ? ", single matrix" : "");
     }
 
     std::unique_ptr<StreamClusterer> streamCl;
@@ -191,6 +192,14 @@ int Analyzer::run() {
                 auto pos = resp_.estimate(c.pixW, ll);
                 c.mle_x = pos.first;
                 c.mle_y = pos.second;
+                if (getenv("DEBUG_MLE")) {
+                    fprintf(stderr, "DBG cluster nhits=%zu pixW:", c.nhits);
+                    for (auto& pw : c.pixW)
+                        if (pw.second > 0)
+                            fprintf(stderr, " (q=%d[px=%d,py=%d] w=%.1f)",
+                                    pw.first, pw.first % 16, pw.first / 16, pw.second);
+                    fprintf(stderr, " -> (%.2f,%.2f) ll=%.3f\n", pos.first, pos.second, ll);
+                }
             }
         }
         size_t used = 0;
