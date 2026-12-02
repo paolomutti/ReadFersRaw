@@ -137,7 +137,8 @@ int Analyzer::run() {
             map_.add(h.link, h.ch);
             if (opt_.panel && opt_.reco) {
                 int px, py;
-                if (panelXY(pmap_, h.link, h.ch, px, py)) {
+                if ((opt_.matrix < 0 || h.link == opt_.matrix) &&
+                    panelXY(pmap_, h.link, h.ch, px, py)) {
                     RecHit r;
                     r.link = h.link;
                     r.px = px;
@@ -181,6 +182,8 @@ int Analyzer::run() {
     }
 
     if (opt_.panel && opt_.reco && !recHits_.empty()) {
+        if (opt_.matrix >= 0)
+            printf("  reconstruction restricted to matrix/link %d\n", opt_.matrix);
         clusters_ = clusterHits(recHits_, opt_.clusterWindowNs);
         if (haveResp_) {
             for (Cluster& c : clusters_) {

@@ -29,6 +29,7 @@ struct Options {
     bool   reco = true;                 // reconstruction: clustering + position + virtual pixels
     std::string method = "cog";         // position estimator: cog | mle
     std::string responseFile;           // simulated detector response for --method mle
+    int    matrix = -1;                 // reconstruct only this matrix/link (0..3, -1 = all)
     bool   live = false;                // live hitmap_panel view (gnuplot window started before reading)
     double liveIntervalS = 0.5;         // live view refresh interval, seconds
     std::string liveTerminal = "wxt";   // gnuplot terminal for the live window

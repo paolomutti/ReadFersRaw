@@ -48,6 +48,9 @@ void printUsage(const char* prog) {
 "                       values R[node][pixel] (row-major; pixel = py*16+px);\n"
 "                       node (ix,iy) = panel position ((ix+0.5)/NX, (iy+0.5)/NY)\n"
 "                       of the 16x16-pixel panel\n"
+"  --matrix N           extract a single SiPM matrix (link N, 0..3) before\n"
+"                       clustering: clusters.dat, the virtual-pixel map and the\n"
+"                       live view then use only that matrix (default: all)\n"
 "  --pixel-mm MM        SiPM pixel pitch in mm (default 3.0)\n"
 "  --virt-mm MM         virtual pixel size in mm (default 0.1)\n"
 "  --out DIR            output data directory (default data)\n"
@@ -139,6 +142,9 @@ bool parseOptions(int argc, char** argv, Options& o) {
             if (v == std::string("cog") || v == std::string("mle")) o.method = v;
             else { fprintf(stderr, "error: --method must be cog|mle\n"); return false; } }
         else if (!strcmp(a, "--response")) { if (!needVal(argc, argv, i, v)) return false; o.responseFile = v; }
+        else if (!strcmp(a, "--matrix")) { if (!needVal(argc, argv, i, v)) return false;
+            o.matrix = atoi(v);
+            if (o.matrix < -1 || o.matrix > 3) { fprintf(stderr, "error: --matrix must be -1..3\n"); return false; } }
         else if (!strcmp(a, "--pixel-mm")) { if (!needVal(argc, argv, i, v)) return false; o.pixelMm = atof(v); }
         else if (!strcmp(a, "--virt-mm")) { if (!needVal(argc, argv, i, v)) return false; o.virtMm = atof(v); }
         else if (!strcmp(a, "--out")) { if (!needVal(argc, argv, i, v)) return false; o.outdir = v; }

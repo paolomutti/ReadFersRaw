@@ -87,6 +87,10 @@ test: all testdata
 	@awk 'NR>1 && ($$7<0 || $$7>48.0001 || $$8<0 || $$8>48.0001){bad++} END{exit !(bad==0)}' data/mle_clusters.dat \
 	  || { echo "FAIL: mle position out of panel"; exit 1; }
 	@echo "mle positions in [0,48] mm: OK"
+	./$(BIN)/rawread --input data/sample_timing.frd --mode timing --pixels 0:5 --out data --plot-dir data/plot --prefix m0_ --matrix 0
+	@awk 'NR>1 && $$1!=0{bad++} END{exit !(bad==0)}' data/m0_clusters.dat \
+	  || { echo "FAIL: --matrix 0 clusters not all from link 0"; exit 1; }
+	@echo "--matrix 0: all clusters from link 0: OK"
 	@for p in data/plot/tot_hist_pixel_5.png data/plot/tspect_amp_hist_pixel_5.png data/plot/hitmap.png data/plot/hitmap_panel.png data/plot/hitmap_panel_virt.png data/plot/live_hitmap_panel.png; do \
 	  sig=$$(head -c 8 $$p | od -An -tx1 | tr -d ' \n'); \
 	  echo "$$p sig=$$sig"; \

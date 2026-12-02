@@ -93,6 +93,11 @@ virtual-pixel map uses the MLE positions. If your simulated file has a
 different layout (e.g. one response image per pixel, or binary), send it and
 the loader will be adapted.
 
+`--matrix N` (0…3, default −1 = all) extracts a single SiPM matrix (optical
+link N) **before clustering**: `clusters.dat`, `hitmap_panel_virt` and the
+live view are then built only from that matrix. The full-panel `hitmap*` /
+`hitmap_panel` outputs are unaffected.
+
 ## What it reads
 
 A raw file is the verbatim DT5215 data stream, little-endian 32-bit words, as a
