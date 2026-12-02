@@ -10,6 +10,7 @@ public:
     Hist1D(double min, double max, int nbins);
 
     void fill(double x);
+    void fillBin(int i, uint64_t w = 1);  // direct bin fill (projections)
     uint64_t entries() const { return entries_; }
     uint64_t underflow() const { return underflow_; }
     uint64_t overflow() const { return overflow_; }

@@ -99,6 +99,43 @@ bool writeMap(const std::string& outdir, const std::string& plotdir,
     return writeFile(plt, s);
 }
 
+bool writeProj(const std::string& outdir, const std::string& plotdir,
+               const std::string& name, const Hist1D& h,
+               const std::string& title, const std::string& xlabel,
+               const std::string& pngName, const GaussFit* fit) {
+    std::string dat = outdir + "/" + name + ".dat";
+    if (!h.writeDat(dat)) return false;
+
+    std::string fitDat;
+    if (fit && fit->ok) {
+        fitDat = outdir + "/" + name + "_fit.dat";
+        writeFitCurveDat(fitDat, *fit, h.min(), h.max(), 400);
+    }
+
+    std::string plt = plotdir + "/" + name + ".plt";
+    std::string png = plotdir + "/" + pngName;
+    std::string t = title;
+    if (fit && fit->ok) {
+        char b[160];
+        snprintf(b, sizeof b, "  |  Gaussian fit: sigma=%.3f mm, FWHM=%.3f mm, mu=%.3f mm",
+                 fit->sigma, fit->fwhm(), fit->mu);
+        t += b;
+    }
+    std::string s;
+    s += "set terminal pngcairo size 900,650 enhanced font 'sans,12'\n";
+    s += "set output '" + png + "'\n";
+    s += "set title '" + t + "'\n";
+    s += "set xlabel '" + xlabel + "'\n";
+    s += "set ylabel 'counts'\n";
+    s += "set grid\n";
+    s += "set style fill solid 0.6 border -1\n";
+    s += "plot '" + dat + "' using 1:2 with boxes notitle";
+    if (!fitDat.empty())
+        s += ", '" + fitDat + "' using 1:2 with lines lw 2 title 'Gaussian fit'";
+    s += "\n";
+    return writeFile(plt, s);
+}
+
 bool gnuplotAvailable() {
     return system("command -v gnuplot >/dev/null 2>&1") == 0;
 }

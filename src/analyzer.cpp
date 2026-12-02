@@ -5,6 +5,7 @@
 #include "live_view.h"
 #include "panel_map.h"
 #include "png_plot.h"
+#include "projection.h"
 #include <algorithm>
 #include <array>
 #include <memory>
@@ -352,6 +353,40 @@ void Analyzer::writeOutputs() {
                 png::renderMapPng(vm, lg, vt, pp, "VIRT X", "VIRT Y", true);
             });
         }
+
+        // x/y projections of the virtual map, each fitted with a Gaussian
+        // (outputs sigma and FWHM)
+        Hist1D projs[2] = {projectX(virtMap_, opt_.virtMm), projectY(virtMap_, opt_.virtMm)};
+        GaussFit fits[2] = {fitGaussian(projs[0]), fitGaussian(projs[1])};
+        for (int axis = 0; axis < 2; axis++) {
+            const char* ax = axis == 0 ? "x" : "y";
+            std::string pn = pre + "hitmap_panel_virt_proj_" + ax;
+            char ptitle[256];
+            snprintf(ptitle, sizeof ptitle, "Virtual hit map %s projection (1 hit/cluster)", ax);
+            std::string xl = std::string(ax) + " [mm]";
+            if (gp::writeProj(opt_.outdir, opt_.plotdir, pn, projs[axis], ptitle, xl,
+                              pn + ".png", &fits[axis])) {
+                printf("wrote %s/%s.dat (+ _fit.dat, + .plt)\n",
+                       opt_.outdir.c_str(), pn.c_str());
+                pltPaths.push_back(opt_.plotdir + "/" + pn + ".plt");
+                std::string pp = opt_.plotdir + "/" + pn + ".png";
+                std::string t = ptitle;
+                builtinJobs.push_back([h = projs[axis], t, xl, pp]() {
+                    png::renderHistPng(h, t, xl, pp);
+                });
+            }
+            char line[320];
+            if (fits[axis].ok)
+                snprintf(line, sizeof line,
+                         "virt proj %s: gaussian fit amp=%.1f mu=%.3f mm sigma=%.3f mm "
+                         "FWHM=%.3f mm bg=%.1f chi2/dof=%.2f/%d",
+                         ax, fits[axis].amp, fits[axis].mu, fits[axis].sigma,
+                         fits[axis].fwhm(), fits[axis].bg, fits[axis].chi2, fits[axis].ndof);
+            else
+                snprintf(line, sizeof line, "virt proj %s: gaussian fit failed (empty projection?)", ax);
+            extraSummary_.push_back(line);
+            printf("  %s\n", line);
+        }
     }
 
     // 2) produce the PNGs in plotdir
@@ -392,6 +427,7 @@ void Analyzer::writeOutputs() {
                     (unsigned long long)totH_[i].entries(),
                     (unsigned long long)ampH_[i].entries());
         }
+        for (const std::string& l : extraSummary_) fprintf(f, "%s\n", l.c_str());
         fclose(f);
         printf("wrote %s\n", sp.c_str());
     }

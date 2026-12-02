@@ -3,6 +3,7 @@
 #include <vector>
 #include "histogram.h"
 #include "hitmap.h"
+#include "projection.h"
 
 // Writes gnuplot-readable data files (.dat) and gnuplot scripts (.plt).
 // All paths are relative to the project root by convention; run gnuplot
@@ -14,6 +15,13 @@ bool writeHist(const std::string& outdir, const std::string& plotdir,
                const std::string& name, const Hist1D& h,
                const std::string& title, const std::string& xlabel,
                const std::string& pngName);
+
+// 1D projection: <outdir>/<name>.dat + optional <outdir>/<name>_fit.dat
+// (sampled Gaussian fit curve) + <plotdir>/<name>.plt plotting both.
+bool writeProj(const std::string& outdir, const std::string& plotdir,
+               const std::string& name, const Hist1D& h,
+               const std::string& title, const std::string& xlabel,
+               const std::string& pngName, const GaussFit* fit);
 
 // Hit map: <outdir>/<name>.dat (matrix) + <outdir>/<name>_xyz.dat + plt
 // Row 0 of the matrix is plotted at the top (yrange is reversed).

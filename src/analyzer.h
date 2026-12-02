@@ -40,4 +40,5 @@ private:
     bool haveVirt_ = false;
     ResponseMap resp_;       // simulated detector response (--method mle)
     bool haveResp_ = false;
+    std::vector<std::string> extraSummary_;  // extra summary.txt lines (fits)
 };

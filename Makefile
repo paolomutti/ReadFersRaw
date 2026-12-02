@@ -68,6 +68,17 @@ test: all testdata
 	  c=$$(awk 'NR>1 && $$6>=3{n++}END{print n+0}' data/clusters.dat); \
 	  echo "virt map total = $$s, clusters with nhits>=3 = $$c (must be equal, one hit per cluster)"; \
 	  awk -v s=$$s -v c=$$c 'BEGIN{exit !(s==c && s>0)}' || { echo "FAIL: virt map total != accepted clusters"; exit 1; }
+	@n=$$(wc -l < data/hitmap_panel_virt_proj_x.dat); \
+	  echo "virt proj x lines = $$n (expect 481)"; \
+	  awk -v n=$$n 'BEGIN{exit !(n==481)}' || { echo "FAIL: virt proj x size"; exit 1; }
+	@s=$$(awk 'NR>1{s+=$$2}END{print s+0}' data/hitmap_panel_virt_proj_x.dat); \
+	  v=$$(awk 'NR>1{for(i=1;i<=NF;i++)s+=$$i}END{print s+0}' data/hitmap_panel_virt.dat); \
+	  echo "virt proj x total $$s vs virt map total $$v"; \
+	  awk -v s=$$s -v v=$$v 'BEGIN{exit !(s==v && s>0)}' || { echo "FAIL: virt proj x total"; exit 1; }
+	@n=$$(wc -l < data/hitmap_panel_virt_proj_y.dat); \
+	  awk -v n=$$n 'BEGIN{exit !(n==481)}' || { echo "FAIL: virt proj y size"; exit 1; }
+	@grep -q "FWHM" data/summary.txt || { echo "FAIL: no gaussian FWHM in summary.txt"; exit 1; }
+	@echo "virt projections + gaussian fit (sigma/FWHM in summary.txt): OK"
 	@c=$$(wc -l < data/clusters.dat); \
 	  echo "clusters.dat lines = $$c (expect > 1)"; \
 	  awk -v c=$$c 'BEGIN{exit !(c>1)}' || { echo "FAIL: clusters.dat"; exit 1; }

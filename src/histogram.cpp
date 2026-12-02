@@ -14,6 +14,12 @@ void Hist1D::fill(double x) {
     bins_[i]++;
 }
 
+void Hist1D::fillBin(int i, uint64_t w) {
+    if (i < 0 || i >= nbins_) return;
+    bins_[i] += w;
+    entries_ += w;
+}
+
 int Hist1D::findMaxBin() const {
     int best = 0;
     for (int i = 1; i < nbins_; i++)
